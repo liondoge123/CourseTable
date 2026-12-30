@@ -6,12 +6,12 @@ import com.coursetable.app.data.CourseRepository
 import com.coursetable.app.data.SettingsRepository
 import com.coursetable.app.data.TimetableRepository
 import com.coursetable.app.reminder.ReminderScheduler
+import com.coursetable.app.widget.CourseWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class CourseApp : Application() {
@@ -39,16 +39,16 @@ class CourseApp : Application() {
             val legacy = settingsRepository.consumeLegacySemester()
             val activeId = timetableRepository.ensureSeeded(legacy)
             settingsRepository.ensureActiveTimetable(activeId)
-            ReminderScheduler.reschedule(this@CourseApp)
-
-            // 设置或课程变化时自动重排课前提醒（跳过首次触发，上面已排过一次）
+            // 首次载入及后续变化都刷新，避免启动期间的变更落在首次重排和订阅之间。
             combine(
                 settingsRepository.settings,
                 courseRepository.observeAll()
             ) { s, c -> s to c }
                 .distinctUntilChanged()
-                .drop(1)
-                .collect { ReminderScheduler.reschedule(this@CourseApp) }
+                .collect {
+                    launch { CourseWidget.refresh(this@CourseApp) }
+                    ReminderScheduler.reschedule(this@CourseApp)
+                }
         }
     }
 

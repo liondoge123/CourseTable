@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/agenda_widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:layout_marginBottom="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <ImageView
+            android:layout_width="19dp"
+            android:layout_height="19dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_schedule" />
+        <TextView
+            style="@style/AgendaWidgetTitle"
+            android:layout_width="wrap_content"
+            android:text="@string/agenda_widget_caption" />
+        <TextView
+            android:id="@+id/agenda_widget_heading"
+            style="@style/AgendaWidgetStamp"
+            android:layout_width="0dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:text="@string/widget_preview_heading" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/agenda_widget_lessons"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <!-- Sample data for Android's widget picker. Live updates replace this entire list. -->
+        <include layout="@layout/agenda_widget_lesson" />
+        <LinearLayout style="@style/AgendaWidgetRow">
+            <LinearLayout style="@style/AgendaWidgetTimes">
+                <TextView style="@style/AgendaWidgetTime" android:text="@string/agenda_widget_preview_time_2" />
+                <TextView style="@style/AgendaWidgetDate" android:text="@string/agenda_widget_today" />
+            </LinearLayout>
+            <LinearLayout style="@style/AgendaWidgetTrack">
+                <ImageView style="@style/AgendaWidgetSegment" android:contentDescription="@null" />
+                <ImageView style="@style/AgendaWidgetDot" android:contentDescription="@null" />
+                <ImageView style="@style/AgendaWidgetSegment" android:contentDescription="@null" />
+            </LinearLayout>
+            <LinearLayout style="@style/AgendaWidgetInfo">
+                <TextView style="@style/AgendaWidgetTitle" android:text="@string/agenda_widget_preview_name_2" />
+                <TextView style="@style/AgendaWidgetDetail" android:text="@string/agenda_widget_preview_room_2" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout style="@style/AgendaWidgetRow">
+            <LinearLayout style="@style/AgendaWidgetTimes">
+                <TextView style="@style/AgendaWidgetTime" android:text="@string/agenda_widget_preview_time_3" />
+                <TextView style="@style/AgendaWidgetDate" android:text="@string/agenda_widget_tomorrow" />
+            </LinearLayout>
+            <LinearLayout style="@style/AgendaWidgetTrack">
+                <ImageView style="@style/AgendaWidgetSegment" android:contentDescription="@null" />
+                <ImageView style="@style/AgendaWidgetDot" android:contentDescription="@null" />
+                <ImageView style="@style/AgendaWidgetSegment" android:contentDescription="@null" android:visibility="invisible" />
+            </LinearLayout>
+            <LinearLayout style="@style/AgendaWidgetInfo">
+                <TextView style="@style/AgendaWidgetTitle" android:text="@string/agenda_widget_preview_name_3" />
+                <TextView style="@style/AgendaWidgetDetail" android:text="@string/agenda_widget_preview_room_3" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/agenda_widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone">
+        <TextView
+            android:id="@+id/agenda_widget_empty_title"
+            style="@style/AgendaWidgetTitle"
+            android:gravity="center" />
+        <TextView
+            android:id="@+id/agenda_widget_empty_detail"
+            style="@style/AgendaWidgetDetail"
+            android:layout_marginTop="4dp"
+            android:gravity="center" />
+    </LinearLayout>
+</LinearLayout>

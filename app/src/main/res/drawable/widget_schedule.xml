@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="19dp" android:height="19dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/agenda_widget_accent" android:pathData="M5,2.5 H19 Q22,2.5 22,5.5 V18.5 Q22,21.5 19,21.5 H5 Q2,21.5 2,18.5 V5.5 Q2,2.5 5,2.5 Z" />
+    <path android:pathData="M6,8 h0.1 M10,8 H18 M6,12 h0.1 M10,12 H18 M6,16 h0.1 M10,16 H15" android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/agenda_widget_top" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

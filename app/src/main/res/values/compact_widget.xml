@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compact_preview_time">08:00–09:40</string>
+    <string name="compact_preview_location">教学楼 A302</string>
+
+    <!-- Provide a fitting fallback for small launcher cells at large system font scales. -->
+    <array name="compact_line_sizes">
+        <item>10dp</item>
+        <item>11dp</item>
+        <item>12sp</item>
+        <item>13sp</item>
+    </array>
+    <array name="compact_title_sizes">
+        <item>12dp</item>
+        <item>14dp</item>
+        <item>15sp</item>
+        <item>16sp</item>
+        <item>17sp</item>
+    </array>
+    <array name="widget_square_title_sizes">
+        <item>12dp</item>
+        <item>14dp</item>
+        <item>16sp</item>
+        <item>18sp</item>
+        <item>20sp</item>
+    </array>
+    <array name="widget_today_title_sizes">
+        <item>13dp</item>
+        <item>15dp</item>
+        <item>17sp</item>
+        <item>19sp</item>
+        <item>22sp</item>
+        <item>25sp</item>
+    </array>
+    <array name="widget_today_line_sizes">
+        <item>10dp</item>
+        <item>11dp</item>
+        <item>12sp</item>
+        <item>13sp</item>
+        <item>14sp</item>
+        <item>15sp</item>
+    </array>
+    <style name="compact_line" parent="@style/WidgetLine">
+        <item name="android:gravity">center</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizePresetSizes">@array/compact_line_sizes</item>
+    </style>
+    <style name="compact_heading" parent="@style/compact_line">
+        <item name="android:textColor">@color/widget_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:autoSizePresetSizes">@array/compact_title_sizes</item>
+    </style>
+</resources>

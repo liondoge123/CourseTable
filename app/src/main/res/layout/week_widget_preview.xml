@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher previews use framework ImageView. Only the platform tint is applied by RemoteViews. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/week_widget_frame"
+    tools:ignore="HardcodedText,UseAppTint">
+
+    <LinearLayout style="@style/week_widget_header">
+        <ImageView
+            android:layout_width="19dp"
+            android:layout_height="19dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_calendar" />
+        <TextView style="@style/week_widget_heading" />
+        <TextView style="@style/week_widget_status" android:text="第 3 周" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周一  09/14" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:tint="#3385F9" />
+        <TextView style="@style/week_widget_title" android:text="@string/widget_preview_title" />
+        <TextView style="@style/week_widget_more" android:text="+2" />
+        <TextView style="@style/week_widget_time" android:text="08:00" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周二  09/15" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:tint="#9767E9" />
+        <TextView style="@style/week_widget_title" android:text="大学英语" />
+        <TextView style="@style/week_widget_time" android:text="10:00" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row" android:background="@drawable/week_widget_today">
+        <TextView style="@style/week_widget_day" android:text="周三  09/16" android:textColor="@android:color/white" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:tint="#FFFFFF" />
+        <TextView style="@style/week_widget_title" android:text="数据结构" android:textColor="@android:color/white" />
+        <TextView style="@style/week_widget_more" android:text="+1" android:textColor="@android:color/white" />
+        <TextView style="@style/week_widget_time" android:text="08:55" android:textColor="@android:color/white" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周四  09/17" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:tint="#F18F43" />
+        <TextView style="@style/week_widget_title" android:text="大学物理" />
+        <TextView style="@style/week_widget_time" android:text="14:00" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周五  09/18" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:tint="#13AB8D" />
+        <TextView style="@style/week_widget_title" android:text="体育" />
+        <TextView style="@style/week_widget_time" android:text="16:00" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周六  09/19" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:visibility="invisible" />
+        <TextView style="@style/week_widget_title" android:text="@string/week_widget_free"
+            android:textColor="@color/widget_secondary" />
+    </LinearLayout>
+    <LinearLayout style="@style/week_widget_row">
+        <TextView style="@style/week_widget_day" android:text="周日  09/20" />
+        <ImageView style="@style/week_widget_mark" android:contentDescription="@null" android:visibility="invisible" />
+        <TextView style="@style/week_widget_title" android:text="@string/week_widget_free"
+            android:textColor="@color/widget_secondary" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/week_widget_row"
+    style="@style/week_widget_row">
+    <TextView
+        android:id="@+id/week_widget_day"
+        style="@style/week_widget_day"
+        android:maxLines="2" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+            <ImageView android:id="@+id/week_widget_mark" style="@style/week_widget_mark" android:contentDescription="@null" />
+            <TextView android:id="@+id/week_widget_title" style="@style/week_widget_title" />
+            <TextView
+                android:id="@+id/week_widget_more"
+                style="@style/week_widget_more"
+                android:visibility="gone" />
+            <TextView android:id="@+id/week_widget_time" style="@style/week_widget_time" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/week_widget_second"
+            android:layout_width="match_parent"
+            android:layout_height="20dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <ImageView android:id="@+id/week_widget_second_mark" style="@style/week_widget_mark" android:contentDescription="@null" />
+            <TextView android:id="@+id/week_widget_second_title" style="@style/week_widget_title" />
+            <TextView android:id="@+id/week_widget_second_time" style="@style/week_widget_time" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

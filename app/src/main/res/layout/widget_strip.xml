@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/course_widget_background"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingEnd="14dp">
+    <ImageView
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/widget_plane_badge"
+        android:contentDescription="@null"
+        android:scaleType="center"
+        android:src="@drawable/widget_plane" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@id/widget_title"
+            style="@style/compact_heading"
+            android:layout_height="20dp"
+            android:gravity="start|center_vertical"
+            android:text="@string/widget_preview_title" />
+        <TextView
+            android:id="@id/widget_detail"
+            style="@style/compact_line"
+            android:layout_height="16dp"
+            android:layout_marginTop="1dp"
+            android:gravity="start|center_vertical"
+            android:text="@string/compact_preview_location" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="84dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView
+            android:id="@id/widget_status"
+            style="@style/compact_line"
+            android:layout_height="16dp"
+            android:gravity="end|center_vertical"
+            android:text="@string/widget_preview_status" />
+        <TextView
+            android:id="@id/compact_time"
+            style="@style/compact_line"
+            android:layout_height="18dp"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end|center_vertical"
+            android:text="@string/compact_preview_time"
+            android:textColor="@color/widget_accent"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

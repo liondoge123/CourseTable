@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_root"
+    android:orientation="vertical"
+    style="@style/week_widget_frame">
+
+    <LinearLayout style="@style/week_widget_header">
+        <ImageView
+            android:layout_width="19dp"
+            android:layout_height="19dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_calendar" />
+        <TextView android:id="@+id/week_widget_heading" style="@style/week_widget_heading" />
+        <TextView android:id="@+id/week_widget_status" style="@style/week_widget_status" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/week_widget_days"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical" />
+</LinearLayout>

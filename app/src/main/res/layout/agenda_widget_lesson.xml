@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/AgendaWidgetRow">
+    <LinearLayout style="@style/AgendaWidgetTimes">
+        <TextView
+            android:id="@+id/agenda_widget_time"
+            style="@style/AgendaWidgetTime"
+            android:text="@string/agenda_widget_preview_time_1" />
+        <TextView
+            android:id="@+id/agenda_widget_date"
+            style="@style/AgendaWidgetDate"
+            android:text="@string/agenda_widget_today" />
+    </LinearLayout>
+    <LinearLayout style="@style/AgendaWidgetTrack">
+        <ImageView
+            android:contentDescription="@null"
+            android:id="@+id/agenda_widget_before"
+            style="@style/AgendaWidgetSegment"
+            android:visibility="invisible" />
+        <ImageView
+            android:contentDescription="@null"
+            android:id="@+id/agenda_widget_dot"
+            style="@style/AgendaWidgetDot"
+            android:src="@drawable/agenda_widget_focus" />
+        <ImageView
+            android:contentDescription="@null"
+            android:id="@+id/agenda_widget_after"
+            style="@style/AgendaWidgetSegment" />
+    </LinearLayout>
+    <LinearLayout style="@style/AgendaWidgetInfo">
+        <TextView
+            android:id="@+id/agenda_widget_title"
+            style="@style/AgendaWidgetTitle"
+            android:text="@string/widget_preview_title" />
+        <TextView
+            android:id="@+id/agenda_widget_location"
+            style="@style/AgendaWidgetDetail"
+            android:text="@string/agenda_widget_preview_room_1" />
+    </LinearLayout>
+</LinearLayout>

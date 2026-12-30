@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_square_background">
+    <ImageView
+        android:layout_width="46dp"
+        android:layout_height="32dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="6dp"
+        android:contentDescription="@null"
+        android:src="@drawable/widget_flight" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="13dp"
+        android:paddingVertical="10dp">
+        <TextView
+            android:id="@id/widget_status"
+            style="@style/compact_line"
+            android:layout_height="17dp"
+            android:layout_marginEnd="30dp"
+            android:gravity="start|center_vertical"
+            android:text="@string/widget_preview_status"
+            android:textColor="#F2F8FF" />
+        <TextView
+            android:id="@id/widget_title"
+            style="@style/compact_heading"
+            android:layout_height="25dp"
+            android:layout_marginTop="8dp"
+            android:layout_weight="2"
+            android:autoSizePresetSizes="@array/widget_square_title_sizes"
+            android:gravity="start|center_vertical"
+            android:text="@string/widget_preview_title"
+            android:textColor="#FFFFFF" />
+        <TextView
+            android:id="@+id/compact_time"
+            style="@style/compact_line"
+            android:layout_height="19dp"
+            android:layout_weight="1"
+            android:layout_marginTop="2dp"
+            android:gravity="start|center_vertical"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:text="@string/compact_preview_time"
+            android:textColor="#FFFFFF" />
+        <TextView
+            android:id="@id/widget_detail"
+            style="@style/compact_line"
+            android:layout_height="17dp"
+            android:layout_weight="1"
+            android:layout_marginTop="2dp"
+            android:gravity="start|center_vertical"
+            android:text="@string/compact_preview_location"
+            android:textColor="#E9F3FF" />
+    </LinearLayout>
+</FrameLayout>

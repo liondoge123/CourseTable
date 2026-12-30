@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="week_widget_number">第 %1$d 周</string>
+    <string name="week_widget_before">尚未开学</string>
+    <string name="week_widget_after">学期结束</string>
+    <string name="week_widget_today">今天，%1$s</string>
+    <string name="week_widget_free">无课</string>
+
+    <style name="week_widget_frame">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/course_widget_background</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:paddingVertical">9dp</item>
+    </style>
+    <style name="week_widget_header">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="android:layout_marginBottom">5dp</item>
+        <item name="android:paddingHorizontal">6dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <array name="week_widget_heading_sizes">
+        <item>12dp</item>
+        <item>14sp</item>
+        <item>16sp</item>
+    </array>
+    <style name="week_widget_heading" parent="@style/WidgetLine">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:text">@string/widget_week_name</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/widget_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizePresetSizes">@array/week_widget_heading_sizes</item>
+    </style>
+    <style name="week_widget_status" parent="@style/WidgetLine">
+        <item name="android:layout_width">62dp</item>
+        <item name="android:layout_height">22dp</item>
+        <item name="android:background">@drawable/course_widget_chip</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/widget_accent</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizePresetSizes">@array/week_widget_sizes</item>
+    </style>
+    <style name="week_widget_row">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingHorizontal">6dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <array name="week_widget_sizes">
+        <item>10dp</item>
+        <item>11dp</item>
+        <item>12sp</item>
+        <item>13sp</item>
+    </array>
+    <style name="week_widget_line" parent="@style/WidgetLine">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizePresetSizes">@array/week_widget_sizes</item>
+    </style>
+    <style name="week_widget_day" parent="@style/week_widget_line">
+        <item name="android:layout_width">66dp</item>
+        <item name="android:layout_marginEnd">7dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="week_widget_title" parent="@style/week_widget_line">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textColor">@color/widget_primary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="week_widget_mark">
+        <item name="android:layout_width">4dp</item>
+        <item name="android:layout_height">13dp</item>
+        <item name="android:layout_marginEnd">7dp</item>
+        <item name="android:src">@drawable/widget_course_mark</item>
+        <item name="android:scaleType">fitXY</item>
+    </style>
+    <style name="week_widget_time" parent="@style/week_widget_line">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:gravity">center_vertical|end</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+    </style>
+    <style name="week_widget_more" parent="@style/week_widget_line">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:maxWidth">40dp</item>
+        <item name="android:textColor">@color/widget_accent</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>

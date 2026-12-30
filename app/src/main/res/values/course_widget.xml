@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">今日课程</string>
+    <string name="widget_loading">正在读取课表…</string>
+    <string name="widget_square_name">下一节课</string>
+    <string name="widget_square_description">小巧方卡，显示正在上课或下一次上课的时间和地点。</string>
+    <string name="widget_strip_name">课程横条</string>
+    <string name="widget_strip_description">一行查看课程名称、上课时间和教室。</string>
+    <string name="widget_agenda_name">近期课程</string>
+    <string name="widget_agenda_description">按时间查看接下来的课程，拉高可显示更多。</string>
+    <string name="widget_week_name">本周课表</string>
+    <string name="widget_week_description">周一到周日的课程安排，拉高可显示更多时段。</string>
+    <string name="widget_description">查看正在上课或即将开始的课程，向下拉大可显示更多时段。</string>
+    <string name="widget_preview_heading">9月1日 周二  ·  第 1 周</string>
+    <string name="widget_preview_status">下一节课</string>
+    <string name="widget_preview_title">高等数学</string>
+
+    <color name="widget_background_start">#FFFFFF</color>
+    <color name="widget_background_end">#F4F7FF</color>
+    <color name="widget_outline">#A0FFFFFF</color>
+    <color name="widget_primary">#142643</color>
+    <color name="widget_secondary">#536780</color>
+    <color name="widget_accent">#295BCA</color>
+    <color name="widget_chip">#E7EFFF</color>
+    <color name="widget_blue_start">#3377EC</color>
+    <color name="widget_blue_end">#394DC7</color>
+    <color name="widget_sky">#DAEAFF</color>
+    <color name="widget_cloud">#F9FDFF</color>
+    <color name="widget_distant">#BCD7FA</color>
+    <color name="widget_sun">#FFCD68</color>
+    <color name="widget_stone">#FFF4DC</color>
+    <color name="widget_stone_shade">#F3BF87</color>
+    <color name="widget_roof">#5478CF</color>
+    <color name="widget_roof_shade">#355299</color>
+    <color name="widget_window">#5875A4</color>
+    <color name="widget_foliage">#63BFAB</color>
+    <color name="widget_trees">#27878F</color>
+    <color name="widget_fade">#D0E4FF</color>
+
+    <style name="WidgetLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textColor">@color/widget_secondary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

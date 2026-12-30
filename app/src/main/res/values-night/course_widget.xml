@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_background_start">#222B42</color>
+    <color name="widget_background_end">#141A2C</color>
+    <color name="widget_outline">#26FFFFFF</color>
+    <color name="widget_primary">#F4F7FF</color>
+    <color name="widget_secondary">#B4C3DC</color>
+    <color name="widget_accent">#A5C7FF</color>
+    <color name="widget_chip">#304676</color>
+    <color name="widget_blue_start">#254CA4</color>
+    <color name="widget_blue_end">#292968</color>
+    <color name="widget_sky">#233F73</color>
+    <color name="widget_cloud">#506897</color>
+    <color name="widget_distant">#405B92</color>
+    <color name="widget_sun">#FFF5D3</color>
+    <color name="widget_stone">#728CC1</color>
+    <color name="widget_stone_shade">#536591</color>
+    <color name="widget_roof">#304780</color>
+    <color name="widget_roof_shade">#172955</color>
+    <color name="widget_window">#FFDA8C</color>
+    <color name="widget_foliage">#387475</color>
+    <color name="widget_trees">#1F505E</color>
+    <color name="widget_fade">#1F365E</color>
+</resources>

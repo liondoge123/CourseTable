@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agenda_widget_caption">近期课程</string>
+    <string name="agenda_widget_today">今天</string>
+    <string name="agenda_widget_tomorrow">明天</string>
+    <string name="agenda_widget_preview_time_1">08:00–09:40</string>
+    <string name="agenda_widget_preview_room_1">教学楼 A302</string>
+    <string name="agenda_widget_preview_time_2">14:00–15:40</string>
+    <string name="agenda_widget_preview_name_2">大学英语</string>
+    <string name="agenda_widget_preview_room_2">外语楼 201</string>
+    <string name="agenda_widget_preview_time_3">10:00–11:40</string>
+    <string name="agenda_widget_preview_name_3">数据结构</string>
+    <string name="agenda_widget_preview_room_3">实验楼 B403</string>
+
+    <color name="agenda_widget_top">#FCFEFF</color>
+    <color name="agenda_widget_bottom">#EAF9F6</color>
+    <color name="agenda_widget_accent">#087870</color>
+    <color name="agenda_widget_track">#C6E1E3</color>
+
+    <style name="AgendaWidgetRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="AgendaWidgetTimes">
+        <item name="android:layout_width">76dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="AgendaWidgetInfo">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="AgendaWidgetTrack">
+        <item name="android:layout_width">24dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:importantForAccessibility">noHideDescendants</item>
+    </style>
+    <style name="AgendaWidgetSegment">
+        <item name="android:layout_width">1dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@color/agenda_widget_track</item>
+    </style>
+    <style name="AgendaWidgetDot">
+        <item name="android:layout_width">10dp</item>
+        <item name="android:layout_height">10dp</item>
+        <item name="android:layout_marginVertical">2dp</item>
+        <item name="android:src">@drawable/agenda_widget_dot</item>
+    </style>
+    <style name="AgendaWidgetTime" parent="WidgetLine">
+        <item name="android:layout_height">21dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@color/widget_primary</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeMaxTextSize">13sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+    </style>
+    <style name="AgendaWidgetTitle" parent="WidgetLine">
+        <item name="android:layout_height">21dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textColor">@color/widget_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">11sp</item>
+        <item name="android:autoSizeMaxTextSize">15sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+    </style>
+    <style name="AgendaWidgetDetail" parent="WidgetLine">
+        <item name="android:layout_height">17dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">9sp</item>
+        <item name="android:autoSizeMaxTextSize">12sp</item>
+        <item name="android:autoSizeStepGranularity">1dp</item>
+    </style>
+    <style name="AgendaWidgetDate" parent="AgendaWidgetDetail">
+        <item name="android:gravity">start|center_vertical</item>
+    </style>
+    <style name="AgendaWidgetStamp" parent="AgendaWidgetDetail">
+        <item name="android:gravity">end|center_vertical</item>
+    </style>
+</resources>

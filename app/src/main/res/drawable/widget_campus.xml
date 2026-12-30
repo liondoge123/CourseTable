@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp" android:height="88dp" android:viewportWidth="120" android:viewportHeight="88">
+    <clip-path android:pathData="M0,0 H120 V61 A27,27 0,0 1,93 88 H0 Z" />
+    <!-- Sky, clouds and distant roofs -->
+    <path android:fillColor="@color/widget_sun" android:fillAlpha="0.2"
+        android:pathData="M51,35 a14,14 0,1 1,-28 0 a14,14 0,1 1,28 0" />
+    <path android:fillColor="@color/widget_sun"
+        android:pathData="M46.5,35 a9.5,9.5 0,1 1,-19 0 a9.5,9.5 0,1 1,19 0" />
+    <path android:fillColor="@color/widget_cloud" android:pathData="M8,45 Q8,42 15,42 C16,35 26,34 28,40 Q36,39 37,45Z M81,32 Q82,28 87,28 C88,20 100,19 102,27 Q111,26 111,32Z" />
+    <path android:strokeColor="@color/widget_roof" android:strokeWidth="1.2" android:strokeLineCap="round"
+        android:pathData="M12,20 Q15,20 16,22 Q18,19 21,19 M24,13 Q26,13 27.5,15 Q29,12.5 31,12.5" />
+    <path android:fillColor="@color/widget_distant"
+        android:pathData="M7,75 Q15,67 20,66 V55 H28 V60 H36 V49 H45 V60 L85,55 H98 V48 H106 V57 H110 V42 H116 V53 H120 V88 H7Z" />
+    <!-- Main hall and its shaded east wing -->
+    <path android:fillColor="@color/widget_stone" android:pathData="M29,64 H100 V86 H29Z" />
+    <path android:fillColor="@color/widget_stone_shade" android:pathData="M29,64 H100 V67 H29Z M92,64 H104 V86 H92Z" />
+    <path android:fillColor="@color/widget_roof" android:pathData="M24,64 L34,54 H96 L107,64Z" />
+    <path android:fillColor="@color/widget_roof_shade" android:pathData="M24,64 L34,54 H37 L31,64Z M90,54 H96 L107,64 H96Z M25,63 H106 V65 H25Z" />
+    <path android:fillColor="@color/widget_window"
+        android:pathData="M34,68 h3 v6 h-3Z M41,68 h3 v6 h-3Z M48,68 h3 v6 h-3Z M79,68 h3 v6 h-3Z M86,68 h3 v6 h-3Z M96,68 h3 v6 h-3Z" />
+    <!-- Clock tower, copper roof and flag -->
+    <path android:fillColor="@color/widget_stone" android:pathData="M54,34 H77 V84 H54Z" />
+    <path android:fillColor="@color/widget_stone_shade" android:pathData="M71,34 H77 V84 H71Z M54,35 H77 V38 H54Z M54,56 H77 V59 H54Z" />
+    <path android:strokeColor="@color/widget_roof_shade" android:strokeWidth="1.35" android:pathData="M64,5 V20" />
+    <path android:fillColor="#FB725B" android:pathData="M64.5,5 C69,2 72,9 77,5 L77,11 C73,15 69,8 64.5,11Z" />
+    <path android:fillColor="@color/widget_roof" android:pathData="M50,35 L64,15 L80,35Z" />
+    <path android:fillColor="@color/widget_roof_shade" android:pathData="M64,15 L80,35 H71Z M50,34 H80 V36 H50Z M52,54 H79 V56 H52Z" />
+    <path android:fillColor="#FFFBE8" android:strokeColor="@color/widget_roof_shade" android:strokeWidth="1.5"
+        android:pathData="M69,45 a6.5,6.5 0,1 1,-13 0 a6.5,6.5 0,1 1,13 0" />
+    <path android:strokeColor="#294678" android:strokeWidth="1.35" android:strokeLineCap="round" android:pathData="M62.5,41 V45 L65.5,46.8" />
+    <path android:fillColor="@color/widget_window" android:pathData="M57,61 h2.5 v7 H57Z M62,61 h2.5 v7 H62Z M67,61 h2.5 v7 H67Z M73,61 h2 v7 H73Z M58,84 V76 a5,5 0,0 1,10 0 V84Z" />
+    <!-- Layered trees, foreground lawn -->
+    <path android:fillColor="@color/widget_foliage" android:pathData="M6,85 Q5,74 14,73 C11,60 26,57 29,72 Q37,71 38,82 L68,84 Q71,75 79,77 Q79,66 86,67 C82,49 103,46 103,67 C106,59 116,62 117,69 L120,69 V87Z" />
+    <path android:fillColor="@color/widget_trees" android:pathData="M16,85 Q17,76 29,78 Q34,69 42,75 Q50,73 51,84 L84,87 Q84,73 98,74 C100,60 116,57 119,74 Q127,77 126,88Z" />
+    <path android:fillColor="@color/widget_fade" android:pathData="M0,88 Q39,78 65,82 Q95,85 124,77 L124,88Z" />
+</vector>
