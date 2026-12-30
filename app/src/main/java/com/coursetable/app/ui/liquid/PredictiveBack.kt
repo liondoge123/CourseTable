@@ -41,9 +41,15 @@ internal enum class BackPhase { IDLE, TRACKING, RESTORING, COMMITTING, COMPLETED
 
 /** Business state is untouched until the system commits the gesture. */
 @Stable
-internal class PredictiveBackState(private val scope: CoroutineScope) {
-    var progress by mutableFloatStateOf(0f)
-        private set
+internal class PredictiveBackState(
+    private val scope: CoroutineScope,
+    private val previewStalledGesture: Boolean
+) {
+    private var trackedProgress by mutableFloatStateOf(0f)
+    private var previewFloor by mutableFloatStateOf(0f)
+    val progress: Float get() = max(trackedProgress, previewFloor)
+    private var zeroEvents = 0
+    private var receivedProgress = false
     var exitProgress by mutableFloatStateOf(0f)
         private set
     var direction by mutableFloatStateOf(1f)
@@ -67,10 +73,45 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
     private var startDeltaY = 0f
     private var gestureOrigin: Float? = null
 
+    // Some systems send several identical zero samples, then only cancel or invoke.
+    // Give the page a bounded preview without inferring a commit from elapsed time.
+    private fun updatePreview(session: Long, event: BackEventCompat) {
+        if (!previewStalledGesture || receivedProgress) return
+        if (event.progress > 0f) {
+            receivedProgress = true
+            motionJob?.cancel()
+            // A late first sample can be smaller than the visible preview.
+            if (previewFloor > trackedProgress) {
+                motionJob = scope.launch {
+                    animate(previewFloor, 0f, animationSpec = tween(90)) { value, _ ->
+                        if (session == generation) previewFloor = value
+                    }
+                }
+            } else previewFloor = 0f
+            return
+        }
+        if (event.swipeEdge != BackEventCompat.EDGE_LEFT && event.swipeEdge != BackEventCompat.EDGE_RIGHT) return
+        if (++zeroEvents != 2) return
+        motionJob = scope.launch {
+            // Normal gestures deliver a nonzero sample in the first few frames.
+            animate(0f, .18f, animationSpec = tween(160, delayMillis = 48)) { value, _ ->
+                if (session == generation) previewFloor = value
+            }
+        }
+    }
+
+    private fun keepVisibleProgress() {
+        motionJob?.cancel()
+        trackedProgress = progress
+        previewFloor = 0f
+    }
+
     fun start(): Long? {
         if (phase == BackPhase.COMMITTING || phase == BackPhase.COMPLETED) return null
         val session = ++generation
-        motionJob?.cancel()
+        keepVisibleProgress()
+        zeroEvents = 0
+        receivedProgress = false
         // A new system start can precede delivery of the old flow's cancellation.
         takeover = phase == BackPhase.RESTORING || (phase == BackPhase.TRACKING && progress > 0f)
         startProgress = if (takeover) progress else 0f
@@ -79,13 +120,13 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
         phase = BackPhase.TRACKING
         completed = false; exitProgress = 0f
         gestureOrigin = null; initialTouchY = null; lastEventTime = 0L
-        if (!takeover) { progress = 0f; touchDeltaY = 0f; progressVelocity = 0f }
+        if (!takeover) { trackedProgress = 0f; touchDeltaY = 0f; progressVelocity = 0f }
         return session
     }
     fun reset() {
         ++generation
         motionJob?.cancel()
-        progress = 0f; exitProgress = 0f; completed = false; phase = BackPhase.IDLE
+        trackedProgress = 0f; previewFloor = 0f; exitProgress = 0f; completed = false; phase = BackPhase.IDLE
         touchDeltaY = 0f; initialTouchY = null; lastEventTime = 0L; progressVelocity = 0f
     }
     fun deactivate() {
@@ -101,11 +142,12 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
         val nextProgress = startProgress + (1f - startProgress) * fraction
         val elapsed = now - lastEventTime
         if (lastEventTime != 0L && elapsed in 1L..100L) {
-            val velocity = ((nextProgress - progress) * 1000f / elapsed).coerceIn(-8f, 8f)
+            val velocity = ((nextProgress - trackedProgress) * 1000f / elapsed).coerceIn(-8f, 8f)
             progressVelocity = progressVelocity * 0.5f + velocity * 0.5f
         } else progressVelocity = 0f
         lastEventTime = now
-        progress = nextProgress
+        trackedProgress = nextProgress
+        updatePreview(session, event)
         if (event.touchY.isFinite()) {
             if (initialTouchY == null) initialTouchY = event.touchY
             touchDeltaY = startDeltaY * (1f - fraction) + event.touchY - initialTouchY!!
@@ -115,6 +157,7 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
     }
     fun restore(session: Long, onRestored: () -> Unit = {}) {
         if (session != generation || !scope.isActive || phase != BackPhase.TRACKING) return
+        keepVisibleProgress()
         phase = BackPhase.RESTORING
         val startProgress = progress
         val startDeltaY = touchDeltaY
@@ -122,13 +165,13 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
             animate(progress, 0f, initialVelocity = progressVelocity,
                 animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)) { value, velocity ->
                 if (session == generation) {
-                    progress = value.coerceIn(0f, 1f)
+                    trackedProgress = value.coerceIn(0f, 1f)
                     progressVelocity = velocity
                     touchDeltaY = if (startProgress > 0f) startDeltaY * (progress / startProgress) else 0f
                 }
             }
             if (session == generation) {
-                progress = 0f; exitProgress = 0f; touchDeltaY = 0f; progressVelocity = 0f
+                trackedProgress = 0f; exitProgress = 0f; touchDeltaY = 0f; progressVelocity = 0f
                 phase = BackPhase.IDLE
                 onRestored()
             }
@@ -136,12 +179,13 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
     }
     fun closeWithoutPreview(session: Long, onBack: () -> Unit) {
         if (session != generation || phase != BackPhase.TRACKING) return
-        progress = 0f; touchDeltaY = 0f
+        trackedProgress = 0f; touchDeltaY = 0f
         phase = BackPhase.COMPLETED
         onBack()
     }
     fun finish(session: Long, onFinished: () -> Unit) {
         if (session != generation || phase != BackPhase.TRACKING) return
+        keepVisibleProgress()
         phase = BackPhase.COMMITTING
         // Material's 150–300ms range, shortened for a progressed or fast gesture.
         val completion = max(backPreviewProgress(progress), (progressVelocity / 4f).coerceIn(0f, 1f))
@@ -162,12 +206,13 @@ internal class PredictiveBackState(private val scope: CoroutineScope) {
 @Composable
 internal fun rememberPredictiveBack(
     enabled: Boolean = true,
+    previewStalledGesture: Boolean = false,
     canCommit: () -> Boolean = { true },
     onRejected: () -> Unit = {},
     onBack: () -> Unit
 ): PredictiveBackState {
     val scope = rememberCoroutineScope()
-    val state = remember(scope) { PredictiveBackState(scope) }
+    val state = remember(scope, previewStalledGesture) { PredictiveBackState(scope, previewStalledGesture) }
     val currentCommit by rememberUpdatedState(canCommit)
     val currentRejected by rememberUpdatedState(onRejected)
     val currentBack by rememberUpdatedState(onBack)
@@ -280,7 +325,7 @@ internal fun PredictivePageTransition(
     val opening = remember { Animatable(if (targetState) 1f else 0f) }
     var childCompleted by remember { mutableStateOf(false) }
     val ancestorCompleted = LocalCompletedBack.current
-    val back = rememberPredictiveBack(enabled = targetState, onBack = onBack)
+    val back = rememberPredictiveBack(enabled = targetState, previewStalledGesture = true, onBack = onBack)
     val hideDock = parentActive && targetState &&
         back.phase != BackPhase.COMMITTING && !back.completed
     PageDockVisibility(hideDock)

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
+import com.coursetable.app.ui.TimetableManageScreen
 import com.coursetable.app.ui.liquid.*
 import com.coursetable.app.ui.theme.CourseTableTheme
 import java.util.concurrent.CopyOnWriteArrayList
@@ -115,6 +116,63 @@ class NativePredictiveBackTest {
             assertTrue(frames.any { it.first == BackPhase.RESTORING })
             assertTrue(frames.any { it.first == BackPhase.COMMITTING })
             assertTrue(frames.all { it.second.isFinite() && it.second in 0f..1f })
+        } finally {
+            if (held) finger(MotionEvent.ACTION_CANCEL, 1f)
+        }
+    }
+
+    @Test fun timetablePageRevealsParentBeforeFingerUpOnBothEdges() {
+        activity.scenario.onActivity { screen ->
+            screen.enableEdgeToEdge()
+            screen.setContent {
+                var open by remember { mutableStateOf(true) }
+                CourseTableTheme {
+                    LiquidBackdropHost {
+                        // Only the production page transition owns the system gesture.
+                        PredictivePageTransition(open, onBack = { open = false },
+                            onMountedChanged = { mounted.set(it) }) { child ->
+                            if (child) {
+                                TimetableManageScreen(emptyList(), 0L, onBack = { open = false },
+                                    onSwitch = {}, onCreate = {}, onRename = { _, _ -> }, onDelete = {})
+                            } else {
+                                Box(Modifier.fillMaxSize().background(Color.Blue))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        await("Page mounted") { mounted.get() }
+        instrumentation.uiAutomation.waitForIdle(100, 5_000)
+        activity.scenario.onActivity { screen ->
+            width = screen.window.decorView.width.toFloat()
+            height = screen.window.decorView.height.toFloat()
+        }
+        // Sample away from the system arrow and bars. A fade after release cannot pass.
+        fun parentVisible(right: Boolean): Boolean {
+            val frame = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+            try {
+                val pixel = frame.getPixel(if (right) frame.width - 6 else 5, frame.height / 3)
+                return android.graphics.Color.blue(pixel) - android.graphics.Color.red(pixel) > 100
+            } finally {
+                frame.recycle()
+            }
+        }
+        try {
+            for (right in listOf(false, true)) {
+                assertFalse(parentVisible(right))
+                begin(right)
+                move(right, .35f, 18)
+                await("Parent must be visible while held (right=$right)") { parentVisible(right) }
+                assertTrue(mounted.get())
+                if (!right) move(right, .002f, 18)
+                release(right, lastFraction)
+                if (!right) {
+                    await("Cancellation must cover the parent again") { !parentVisible(right) }
+                    assertTrue(mounted.get())
+                }
+            }
+            await("Committed back must remove the page") { !mounted.get() }
         } finally {
             if (held) finger(MotionEvent.ACTION_CANCEL, 1f)
         }

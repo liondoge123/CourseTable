@@ -30,7 +30,7 @@ class PredictiveBackContinuityTest {
 
     private fun show(canCommit: Boolean = true) {
         rule.setContent {
-            state = rememberPredictiveBack(canCommit = { canCommit }, onRejected = {
+            state = rememberPredictiveBack(previewStalledGesture = true, canCommit = { canCommit }, onRejected = {
                 assertEquals(0f, state.progress, 0f)
                 rejected++
             }, onBack = { closes++ })
@@ -59,6 +59,61 @@ class PredictiveBackContinuityTest {
     private fun settle() {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
+    }
+
+    private fun stalledGesture(edge: Int) {
+        val event = BackEventCompat(if (edge == BackEventCompat.EDGE_LEFT) 8f else 1072f, 340f, 0f, edge)
+        rule.runOnIdle {
+            val dispatcher = rule.activity.onBackPressedDispatcher
+            dispatcher.dispatchOnBackStarted(event)
+            repeat(3) { dispatcher.dispatchOnBackProgressed(event) }
+        }
+        rule.mainClock.advanceTimeBy(300)
+    }
+
+    @Test fun repeatedZeroEventsPreviewWithoutClosingAndRestoreOrCommitFromThatPose() {
+        show()
+        stalledGesture(BackEventCompat.EDGE_LEFT)
+        val pose = rule.runOnIdle { state.progress }
+        assertTrue(pose > 0f && pose < 1f)
+        rule.mainClock.advanceTimeBy(500)
+        rule.runOnIdle {
+            assertEquals(BackPhase.TRACKING, state.phase)
+            assertEquals(pose, state.progress, .001f)
+            assertEquals(0, closes)
+        }
+        cancel()
+        rule.runOnIdle { assertEquals(pose, state.progress, .001f) }
+        settle()
+        rule.runOnIdle { assertEquals(0f, state.progress, .001f); assertEquals(0, closes) }
+        rule.mainClock.autoAdvance = false
+        stalledGesture(BackEventCompat.EDGE_RIGHT)
+        commit()
+        rule.runOnIdle {
+            assertEquals(-1f, state.direction, 0f)
+            assertEquals(pose, state.progress, .001f)
+            assertEquals(BackPhase.COMMITTING, state.phase)
+        }
+        settle()
+        rule.runOnIdle { assertEquals(1, closes) }
+    }
+
+    @Test fun lateNativeProgressTakesOverAndReturningToZeroDoesNotRestartPreview() {
+        show()
+        stalledGesture(BackEventCompat.EDGE_LEFT)
+        val pose = rule.runOnIdle { state.progress }
+        gesture(.01f)
+        rule.runOnIdle { assertEquals(pose, state.progress, .001f) }
+        rule.mainClock.advanceTimeBy(160)
+        rule.runOnIdle { assertEquals(.01f, state.progress, .001f) }
+        gesture(.7f)
+        rule.runOnIdle { assertEquals(.7f, state.progress, .001f) }
+        repeat(3) { gesture(0f) }
+        rule.mainClock.advanceTimeBy(300)
+        rule.runOnIdle { assertEquals(0f, state.progress, .001f) }
+        cancel()
+        settle()
+        rule.runOnIdle { assertEquals(0, closes) }
     }
 
     @Test fun rejectedCommitRestoresFromItsVisiblePoseBeforeNotifying() {

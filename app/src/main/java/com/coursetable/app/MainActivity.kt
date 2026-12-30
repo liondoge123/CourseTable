@@ -2,6 +2,7 @@ package com.coursetable.app
 
 import android.content.Intent
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -118,8 +119,19 @@ class MainActivity : ComponentActivity() {
                 AndroidColor.TRANSPARENT
             )
         )
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
+        }
+        // On OnePlus Android 17, the initial window can receive only zero back progress.
+        // Resubmit its unchanged attributes once after attachment, without requesting a
+        // display mode or taking over screen edges. See docs/PREDICTIVE_BACK_MOTION.md.
+        if (Build.VERSION.SDK_INT == 37 && Build.MANUFACTURER.equals("OnePlus", ignoreCase = true)) {
+            val decor = window.decorView
+            decor.post {
+                if (decor.isAttachedToWindow && !isDestroyed) {
+                    windowManager.updateViewLayout(decor, window.attributes)
+                }
+            }
         }
         incoming.value = IncomingFile.fromIntent(intent)
         setContent {
