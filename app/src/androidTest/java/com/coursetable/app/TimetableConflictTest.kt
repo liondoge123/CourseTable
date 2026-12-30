@@ -118,6 +118,8 @@ class TimetableConflictTest {
             compose.onNodeWithText(session.location).assertIsDisplayed()
             compose.runOnIdle { assertEquals(session.id, vm.detailCourse?.id) }
             back()
+            // The system back event is asynchronous and can outlive Compose's first idle frame.
+            compose.waitUntil(5_000) { vm.detailCourse == null }
             compose.runOnIdle { assertNull(vm.detailCourse) }
         }
         open(2)
@@ -166,6 +168,23 @@ class TimetableConflictTest {
         compose.waitUntil(10_000) { vm.latestSettings.timetableId == nextTable }
         compose.onNodeWithTag("timetable-conflict-picker").assertDoesNotExist()
         compose.runOnIdle { assertNull(vm.detailCourse) }
+    }
+
+    @Test fun cancelOnlyTheSelectedWeekFromAConflictAndRetainTheOtherSession() {
+        show()
+        open(2)
+        val chosen = sessions.first()
+        compose.onNodeWithTag("timetable-conflict-choice-${chosen.id}").performClick()
+        compose.onNodeWithTag("course-adjust-once").performClick()
+        compose.onNodeWithText("本次停课").performClick()
+        compose.onNodeWithText("确认停课").performClick()
+        compose.waitUntil(10_000) {
+            vm.detailCourse == null && vm.courses.value.any { it.id == chosen.id && !it.visibleOnWeek(1) }
+        }
+        val result = runBlocking { app.courseRepository.byTimetableOnce(chosen.timetableId) }
+        val remaining = result.single { it.id == chosen.id }
+        assertEquals((2..18).toList(), (1..18).filter(remaining::visibleOnWeek))
+        assertEquals(sessions.last(), result.single { it.id == sessions.last().id })
     }
 
     @Test fun deletingAChosenOccurrenceRestoresTheRemainingSingleCard() {

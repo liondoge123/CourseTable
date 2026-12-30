@@ -94,7 +94,10 @@ class SettingsOrganizationTest {
 
     @Test fun reminderStatusOpensDetailsAndReturnsToTheSameOverviewPosition() {
         openSettings()
-        compose.onNodeWithText("排程状态").performScrollTo()
+        // A minimally visible row can still be behind the floating navigation bar.
+        // Bring the next section into view before tapping the actual reminder row.
+        compose.onNodeWithText("主题模式").performScrollTo()
+        compose.onNodeWithText("排程状态").performScrollTo().assertIsDisplayed()
         val before = scrollPosition()
         compose.onNodeWithText("触发日志").assertDoesNotExist()
         compose.onNodeWithText("下次提醒").assertDoesNotExist()

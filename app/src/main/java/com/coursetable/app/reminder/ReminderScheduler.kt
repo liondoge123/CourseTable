@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.coursetable.app.MainActivity
 import com.coursetable.app.data.AppDatabase
+import com.coursetable.app.data.AppSettings
 import com.coursetable.app.data.SettingsRepository
 import com.coursetable.app.data.ReminderBackend
 import com.coursetable.app.util.WeekUtils
@@ -294,16 +295,17 @@ object ReminderScheduler {
 
     /** A broadcast queued before switching backend must not send a duplicate app notification. */
     internal fun receiveReminderAsync(context: Context, pending: BroadcastReceiver.PendingResult,
-                                      isTest: Boolean, deliver: () -> Unit) {
+                                      isTest: Boolean, deliver: suspend (AppDatabase, AppSettings) -> Unit) {
         val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 rescheduleMutex.withLock {
-                    val repo = SettingsRepository(appContext, AppDatabase.get(appContext).timetableDao())
+                    val db = AppDatabase.get(appContext)
+                    val repo = SettingsRepository(appContext, db.timetableDao())
                     val settings = repo.settings.first()
                     if (settings.reminderBackend == ReminderBackend.APP && (isTest || settings.reminderEnabled)) {
                         SystemCalendarReminders.clear(appContext)
-                        deliver()
+                        deliver(db, settings)
                     }
                     rescheduleLocked(appContext)
                 }
@@ -696,21 +698,31 @@ class ReminderReceiver : BroadcastReceiver() {
             ReminderScheduler.ACTION_REMIND -> {
                 val receivedMillis = System.currentTimeMillis()
                 val isTest = intent.getBooleanExtra("isTest", false)
-                val name = if (isTest) "测试提醒"
-                else intent.getStringExtra("courseName") ?: "课程"
-
-                // 触发幂等：同一课程同一天只发一次通知（测试提醒每次唯一）
-                ReminderScheduler.receiveReminderAsync(context, goAsync(), isTest) {
-                    val firedKey = if (isTest) "test@$receivedMillis"
-                    else "${intent.getLongExtra("courseId", 0L)}@${intent.getLongExtra("epochDay", 0L)}"
+                ReminderScheduler.receiveReminderAsync(context, goAsync(), isTest) { db, settings ->
+                    val id = intent.getLongExtra("courseId", 0L)
+                    val epochDay = intent.getLongExtra("epochDay", 0L)
+                    val notification = if (isTest) intent else {
+                        // A skipped callback still reaches rescheduleLocked and never claims a fired key.
+                        val current = currentReminder(settings, db.courseDao().byId(id),
+                            LocalDate.ofEpochDay(epochDay), intent.getLongExtra(ReminderScheduler.EXTRA_TRIGGER_MILLIS, 0L))
+                            ?: return@receiveReminderAsync
+                        Intent(intent).apply {
+                            putExtra("courseName", current.name)
+                            putExtra("location", current.location)
+                            putExtra("timeLabel", current.timeLabel)
+                            putExtra("minutes", current.minutes)
+                        }
+                    }
+                    val name = if (isTest) "测试提醒" else notification.getStringExtra("courseName") ?: "课程"
+                    val firedKey = if (isTest) "test@$receivedMillis" else "$id@$epochDay"
                     if (ReminderScheduler.claimFired(context, firedKey, name)) {
                         val outcome = try {
-                            postNotification(context, intent)
+                            postNotification(context, notification)
                         } catch (e: Exception) {
                             Log.e("ReminderReceiver", "Notification failed: ${e.javaClass.simpleName}")
                             ReminderNotificationOutcome.FAILED
                         }
-                        ReminderScheduler.recordDelivery(context, intent, receivedMillis, outcome)
+                        ReminderScheduler.recordDelivery(context, notification, receivedMillis, outcome)
                     }
                 }
             }

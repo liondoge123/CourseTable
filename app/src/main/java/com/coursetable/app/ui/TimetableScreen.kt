@@ -37,10 +37,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,15 +72,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.ui.platform.testTag
+import com.coursetable.app.CourseApp
 import com.coursetable.app.data.AppSettings
 import com.coursetable.app.data.Course
 import com.coursetable.app.data.PeriodTime
 import com.coursetable.app.data.PeriodUtils
+import com.coursetable.app.data.changeOccurrence
 import com.coursetable.app.ui.icons.Icons
 import com.coursetable.app.ui.liquid.*
 import com.coursetable.app.ui.theme.fromStoredLong
@@ -121,6 +126,8 @@ fun TimetableScreen(
 
     val totalWeeks = settings.totalWeeks
     val displayedWeek = vm.displayedWeek()
+    // Capture the page that was tapped, even during a scroll or across midnight.
+    var sourceWeek by rememberSaveable { mutableIntStateOf(displayedWeek) }
     var selectedConflict by remember(settings.timetableId, displayedWeek, vm.weekFilter, settings.showNonCurrentWeek) {
         mutableStateOf<TimetableCourseBlock?>(null)
     }
@@ -207,10 +214,15 @@ fun TimetableScreen(
                         visible = visible,
                         isTimeTodayColumn = todayWeek == week,
                         todayDay = vm.today.dayOfWeek.value,
-                        onCourseTap = { vm.showDetail(it) },
+                        onCourseTap = { sourceWeek = week; vm.showDetail(it) },
                         onCellTap = { day, section -> vm.openCellEditor(day, section) },
                         onAtBottomChanged = if (page == pagerState.currentPage) onAtBottomChanged else null,
-                        onConflictTap = { if (week == displayedWeek) selectedConflict = it },
+                        onConflictTap = {
+                            if (week == displayedWeek) {
+                                sourceWeek = week
+                                selectedConflict = it
+                            }
+                        },
                         axisStyle = wallpaperAxisStyle
                     )
                 }
@@ -242,13 +254,22 @@ fun TimetableScreen(
         })
     }
     vm.detailCourse?.let { detail ->
+        var adjusting by rememberSaveable(detail.id) { mutableStateOf(false) }
         CourseDetailDialog(
             course = detail,
-            isNonCurrentWeek = !detail.visibleOnWeek(displayedWeek),
+            isNonCurrentWeek = !detail.visibleOnWeek(sourceWeek),
             onDismiss = { vm.closeDetail() },
             onEdit = { vm.openCourseEditor(detail) },
-            onDelete = { vm.deleteCourse(detail) }
+            onDelete = { vm.deleteCourse(detail) },
+            onAdjust = { adjusting = true }
         )
+        if (adjusting) {
+            val app = LocalContext.current.applicationContext as CourseApp
+            CourseOccurrenceDialog(detail, sourceWeek, settings, courses, onDismiss = { adjusting = false }) { target, reviewed ->
+                app.database.changeOccurrence(detail, sourceWeek, target, settings, reviewed)
+                vm.closeDetail()
+            }
+        }
     }
 }
 
@@ -924,7 +945,8 @@ internal fun CourseDetailDialog(
     isNonCurrentWeek: Boolean = false,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onAdjust: (() -> Unit)? = null
 ) {
     val cardColor = Color.fromStoredLong(course.color)
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1010,6 +1032,12 @@ internal fun CourseDetailDialog(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
+                if (onAdjust != null && !isNonCurrentWeek) {
+                    FilledTonalButton(onClick = onAdjust, modifier = Modifier.testTag("course-adjust-once")) {
+                        Text("调整本次")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
                 Button(onClick = onEdit) {
                     Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
