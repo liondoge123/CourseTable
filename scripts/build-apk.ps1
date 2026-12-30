@@ -226,15 +226,35 @@ if (-not $buildTools) { throw 'No Android build-tools installation with aapt and
 $aapt = Join-Path $buildTools.FullName 'aapt.exe'
 $apksigner = Join-Path $buildTools.FullName 'apksigner.bat'
 
+function Compress-UniversalRelease([string]$apk) {
+    # The SDK's Zopfli pass only changes ZIP compression. Alignment must precede signing.
+    $zipalign = Join-Path $buildTools.FullName 'zipalign.exe'
+    $signerJar = Join-Path $buildTools.FullName 'lib\apksigner.jar'
+    $aligned = Join-Path $buildTempDir "aligned-b$nextCode.apk"
+    $signed = Join-Path $buildTempDir "signed-b$nextCode.apk"
+    Write-Host "Recompressing universal APK with Android SDK zipalign -z..."
+    & $zipalign -f -z -P 16 4 $apk $aligned
+    if ($LASTEXITCODE) { throw 'Universal APK recompression failed.' }
+    & "$env:JAVA_HOME\bin\java.exe" -cp $signerJar "$PSScriptRoot\RecompressApk.java" $repoRoot $apk $aligned $signed
+    if ($LASTEXITCODE) { throw 'APK content comparison or signing failed.' }
+    & $zipalign -c -P 16 4 $signed
+    if ($LASTEXITCODE) { throw 'Universal APK alignment check failed.' }
+    $verified = (& $apksigner verify --verbose --print-certs $signed 2>&1) -join "`n"
+    if ($LASTEXITCODE -or $verified -notmatch "V2 Signer: certificate SHA-256 digest: $expectedCertSha256") {
+        throw 'Recompressed APK signature check failed.'
+    }
+    Copy-Item -LiteralPath $signed -Destination $apk -Force
+    if ((Get-FileHash -LiteralPath $signed).Hash -ne (Get-FileHash -LiteralPath $apk).Hash) {
+        throw 'Recompressed APK copy hash mismatch.'
+    }
+}
+
 $results = @()
 foreach ($element in $metadata.elements) {
     if ([int]$element.versionCode -ne $nextCode) { throw "Unexpected versionCode in $($element.outputFile)" }
     if ([string]$element.versionName -ne $displayName) { throw "Unexpected versionName in $($element.outputFile)" }
     $apk = Join-Path $outputDirectory $element.outputFile
     if (-not (Test-Path -LiteralPath $apk)) { throw "Missing APK: $apk" }
-    if ($Mode -eq 'release' -and (Get-Item -LiteralPath $apk).Length -gt 31500000) {
-        throw "Release APK exceeds the approximate 30 MB budget (31,500,000-byte guard): $apk"
-    }
 
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -261,6 +281,12 @@ foreach ($element in $metadata.elements) {
     }
     if ($signature -notmatch "V2 Signer: certificate SHA-256 digest: $expectedCertSha256") {
         throw "Signing certificate check failed: $apk"
+    }
+    if ($Mode -eq 'release' -and (Get-Item -LiteralPath $apk).Length -gt 31500000) {
+        if ($abi -eq 'universal') { Compress-UniversalRelease $apk }
+        if ((Get-Item -LiteralPath $apk).Length -gt 31500000) {
+            throw "Release APK exceeds the approximate 30 MB budget (31,500,000-byte guard): $apk"
+        }
     }
 
     $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
