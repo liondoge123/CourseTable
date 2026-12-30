@@ -95,14 +95,9 @@ fun SettingsScreen(
     onSubpageChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val appVersionName = remember(context) {
-        try {
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.5.6"
-        } catch (_: Exception) {
-            "1.5.6"
-        }
-    }
     val app = remember(context) { context.applicationContext as CourseApp }
+    val appVersionName = app.versionName
+    val updates by app.updates.state.collectAsState(initial = null)
     val settingsRepo = remember { app.settingsRepository }
     val courseRepo = remember { app.courseRepository }
     val timetableRepo = remember { app.timetableRepository }
@@ -859,7 +854,7 @@ fun SettingsScreen(
             SettingItem(
                 icon = Icons.Filled.Info,
                 title = "关于 CourseTable",
-                subtitle = "v$appVersionName · 项目与更新",
+                subtitle = updates?.available?.let { "发现新版本 v${it.latestVersion}" } ?: "v$appVersionName · 项目与更新",
                 onClick = { activeSubpage = SettingsSubpage.ABOUT }
             )
         }
@@ -993,7 +988,7 @@ private fun SettingsDivider() {
 
 /** 带图标、标题、副标题与尾部控件的设置行 */
 @Composable
-private fun SettingItem(
+internal fun SettingItem(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,

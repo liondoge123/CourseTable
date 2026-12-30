@@ -1,6 +1,7 @@
 package com.coursetable.app
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -60,6 +62,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.coursetable.app.ui.liquid.rememberImeVisible
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,6 +75,7 @@ import com.coursetable.app.ui.CourseManageScreen
 import com.coursetable.app.ui.ImportEntry
 import com.coursetable.app.ui.ImportScreen
 import com.coursetable.app.ui.IncomingFile
+import com.coursetable.app.ui.ReleaseHighlights
 import com.coursetable.app.ui.RootDestination
 import com.coursetable.app.ui.RootNavigationHost
 import com.coursetable.app.ui.rememberRootNavigationState
@@ -106,6 +111,7 @@ private val FloatingDockHeight = 54.dp
 class MainActivity : ComponentActivity() {
 
     private val incoming = mutableStateOf<IncomingFile?>(null)
+    private var allowHighlights by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,7 +139,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        incoming.value = IncomingFile.fromIntent(intent)
+        handleLaunch(intent)
         setContent {
             val app = applicationContext as CourseApp
             val themeSettings by app.settingsRepository.settings
@@ -144,6 +150,7 @@ class MainActivity : ComponentActivity() {
                 glassEffect = GlassEffect.fromKey(themeSettings?.glassEffect)
             ) {
                 MainScreen(
+                    allowHighlights = allowHighlights && themeSettings != null,
                     incoming = incoming.value,
                     onIncomingConsumed = { incoming.value = null }
                 )
@@ -151,14 +158,29 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        (application as CourseApp).updates.onForeground()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        handleLaunch(intent)
+    }
+
+    private fun handleLaunch(intent: Intent) {
+        allowHighlights = intent.allowsReleaseHighlights(applicationInfo.flags)
         incoming.value = IncomingFile.fromIntent(intent)
     }
 }
 
+// Keep the launch source even after the import flow consumes the incoming URI.
+internal fun Intent.allowsReleaseHighlights(appFlags: Int): Boolean =
+    action == Intent.ACTION_MAIN && (appFlags and ApplicationInfo.FLAG_DEBUGGABLE) == 0
+
 @Composable
 private fun MainScreen(
+    allowHighlights: Boolean,
     incoming: IncomingFile?,
     onIncomingConsumed: () -> Unit
 ) {
@@ -170,6 +192,7 @@ private fun MainScreen(
         }
     )
     val settings by vm.settings.collectAsState()
+    val updates by app.updates.state.collectAsState(initial = null)
     val courses by vm.courses.collectAsState()
     val scrollRevisions by app.timetableScrollResets.revisions.collectAsState()
     val timetableScrollKey = rememberTimetableScrollKey(settings.timetableId, scrollRevisions[settings.timetableId].orEmpty())
@@ -277,6 +300,12 @@ private fun MainScreen(
         }
 
         val overlayController = LocalGlassOverlayController.current
+        ReleaseHighlights(
+            updates = app.updates,
+            installedOverPrevious = app.installedOverPrevious,
+            eligible = allowHighlights && incoming == null && activeImport == null && !importMounted &&
+                destination == RootDestination.TIMETABLE && !nestedPageOpen && !vm.editorOpen && vm.detailCourse == null
+        )
         val overlayHidesDock = overlayController?.hidesDock == true
         val dockVisible = !imeVisible && !overlayHidesDock
         AnimatedVisibility(
@@ -295,6 +324,7 @@ private fun MainScreen(
         ) {
             FloatingNavigationDock(
                 selectedTab = destination,
+                showUpdate = updates?.available != null,
                 onTabSelected = {
                     if (!nestedPageOpen && activeImport == null && !importMounted && overlayController?.entries.isNullOrEmpty()) {
                         navigateTo(it)
@@ -331,6 +361,7 @@ private fun MainScreen(
 @Composable
 private fun FloatingNavigationDock(
     selectedTab: RootDestination,
+    showUpdate: Boolean,
     onTabSelected: (RootDestination) -> Unit,
     onActionClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -407,6 +438,7 @@ private fun FloatingNavigationDock(
                 onClick = { selectTab(3) },
                 icon = Icons.Filled.Settings,
                 label = "设置",
+                showUpdate = showUpdate,
                 contentColor = contentColor,
                 itemScale = itemScale
             )
@@ -421,7 +453,8 @@ private fun RowScope.DockItem(
     icon: ImageVector,
     label: String,
     contentColor: Color,
-    itemScale: () -> Float
+    itemScale: () -> Float,
+    showUpdate: Boolean = false
 ) {
     val itemShape = RoundedCornerShape(24.dp)
     Column(
@@ -434,6 +467,7 @@ private fun RowScope.DockItem(
                 scaleY = scale
             }
             .clip(itemShape)
+            .then(if (showUpdate) Modifier.semantics { stateDescription = "有新版本" } else Modifier)
             .selectable(
                 selected = selected,
                 interactionSource = null,
@@ -444,7 +478,13 @@ private fun RowScope.DockItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
     ) {
-        Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+        Box {
+            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(20.dp))
+            if (showUpdate) {
+                Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)
+                    .size(7.dp).background(Color(0xFFFF453A), CircleShape).testTag("update-dot"))
+            }
+        }
         Text(
             text = label,
             style = LiquidTheme.typography.labelSmall,

@@ -4,6 +4,8 @@ CourseTable releases follow semantic versioning and use GitHub-friendly artifact
 
 Public release notes describe user-facing changes and installation instructions. Do not include a validation section or internal test, lint, device-testing, or build-verification details.
 
+For each formal release, update `HIGHLIGHTS_VERSION` and the offline highlights in `app/src/main/java/com/coursetable/app/ui/ReleaseHighlights.kt` alongside the release notes. Use the final semantic version and three to five short user-facing changes. The app omits the dialog if the bundled copy belongs to a different version.
+
 ## Versioning
 
 - Git tag: `v{versionName}`

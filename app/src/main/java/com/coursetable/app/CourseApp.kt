@@ -7,6 +7,8 @@ import com.coursetable.app.data.SettingsRepository
 import com.coursetable.app.data.TimetableRepository
 import com.coursetable.app.reminder.ReminderScheduler
 import com.coursetable.app.widget.CourseWidget
+import com.coursetable.app.update.UpdateRepository
+import com.coursetable.app.update.updateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,10 @@ class CourseApp : Application() {
     internal val timetableScrollResets = com.coursetable.app.ui.TimetableScrollResets()
 
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val installInfo by lazy { packageManager.getPackageInfo(packageName, 0) }
+    internal val versionName get() = installInfo.versionName.orEmpty()
+    internal val installedOverPrevious get() = installInfo.lastUpdateTime > installInfo.firstInstallTime
+    internal val updates by lazy { UpdateRepository(updateStore, applicationScope, versionName) }
 
     override fun onCreate() {
         super.onCreate()

@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -24,6 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.coursetable.app.update.GithubReleaseCheck
 import com.coursetable.app.update.UpdateCheckResult
+import com.coursetable.app.update.UpdateRepository
+import com.coursetable.app.update.UpdateFrequency
+import com.coursetable.app.CourseApp
+import java.io.IOException
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -37,17 +42,35 @@ import com.kyant.shapes.Capsule
 
 private const val GITHUB_REPO_URL = "https://github.com/liondoge123/CourseTable"
 private const val GITHUB_ISSUES_URL = "https://github.com/liondoge123/CourseTable/issues"
-private const val GITHUB_RELEASES_URL = "https://github.com/liondoge123/CourseTable/releases"
 private const val APACHE_LICENSE_URL = "https://www.apache.org/licenses/LICENSE-2.0"
 
 @Composable
-fun AboutScreen(
-    appVersionName: String,
-    onBack: () -> Unit,
-    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp
-) {
+internal fun rememberUrlOpener(): (String, String) -> Unit {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+    return remember(context, uriHandler, clipboard) {
+        { url, label ->
+            try {
+                uriHandler.openUri(url)
+            } catch (_: Exception) {
+                clipboard.setText(AnnotatedString(url))
+                Toast.makeText(context, "$label 链接已复制到剪贴板", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AboutScreen(
+    appVersionName: String,
+    onBack: () -> Unit,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    updates: UpdateRepository = (LocalContext.current.applicationContext as CourseApp).updates
+) {
+    val context = LocalContext.current
+    val openUrlOrCopy = rememberUrlOpener()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     val appVersionCode = remember(context) { getAppVersionCode(context) }
@@ -62,45 +85,40 @@ fun AboutScreen(
     }
 
     val scope = rememberCoroutineScope()
-    var updateStatus by remember { mutableStateOf<UpdateStatus>(UpdateStatus.Idle) }
+    val updateState by updates.state.collectAsState(initial = null)
+    var checkingForUpdate by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf<UpdateCheckResult.UpdateAvailable?>(null) }
 
-    fun openUrlOrCopy(url: String, label: String) {
-        try {
-            uriHandler.openUri(url)
-        } catch (_: Exception) {
-            clipboard.setText(AnnotatedString(url))
-            Toast.makeText(context, "$label 链接已复制到剪贴板", Toast.LENGTH_SHORT).show()
+    fun saveUpdateChoice(action: suspend () -> Unit) {
+        scope.launch {
+            try {
+                action()
+            } catch (_: IOException) {
+                Toast.makeText(context, "更新偏好保存失败，请重试", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     fun checkForUpdate() {
-        if (updateStatus is UpdateStatus.Checking) return
-        updateStatus = UpdateStatus.Checking
+        if (checkingForUpdate) return
+        checkingForUpdate = true
         scope.launch {
-            val status = when (val result = GithubReleaseCheck.check(appVersionName)) {
-                UpdateCheckResult.UpToDate -> UpdateStatus.UpToDate
-                is UpdateCheckResult.UpdateAvailable ->
-                    UpdateStatus.Available(result.latestVersion, result.releaseUrl)
-                is UpdateCheckResult.Failed -> UpdateStatus.Failed(result.message)
+            try {
+                when (val result = updates.check()) {
+                    UpdateCheckResult.UpToDate -> Toast.makeText(context, "已是最新版本", Toast.LENGTH_SHORT).show()
+                    is UpdateCheckResult.UpdateAvailable -> details = result
+                    is UpdateCheckResult.Failed -> Toast.makeText(context, result.message, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                checkingForUpdate = false
             }
-            updateStatus = status
-            val message = when (status) {
-                UpdateStatus.UpToDate -> "已是最新版本"
-                is UpdateStatus.Available -> "发现新版本 v${status.versionName}"
-                is UpdateStatus.Failed -> status.message
-                else -> return@launch
-            }
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
 
-    val checkingForUpdate = updateStatus is UpdateStatus.Checking
-    val updateLabel = when (val status = updateStatus) {
-        UpdateStatus.Idle -> "检查更新"
-        UpdateStatus.Checking -> "正在检查"
-        UpdateStatus.UpToDate -> "已是最新版本"
-        is UpdateStatus.Available -> "查看新版本 v${status.versionName}"
-        is UpdateStatus.Failed -> "检查失败，点此重试"
+    details?.let { release ->
+        UpdateDialog(release, onDismiss = { details = null }, onSkip = {
+            saveUpdateChoice { updates.skip(release.latestVersion) }
+        }, onOpen = { openUrlOrCopy(it, "新版本") })
     }
 
     LiquidScrollablePage(Modifier.testTag("about-page"), topBar = {
@@ -183,7 +201,7 @@ fun AboutScreen(
                                 )
                             }
                             Text(
-                                text = updateLabel,
+                                text = if (checkingForUpdate) "正在检查" else "检查更新",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (checkingForUpdate) {
                                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -193,14 +211,7 @@ fun AboutScreen(
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable(enabled = !checkingForUpdate) {
-                                        val available = updateStatus as? UpdateStatus.Available
-                                        if (available != null) {
-                                            openUrlOrCopy(available.releaseUrl, "新版本")
-                                        } else {
-                                            checkForUpdate()
-                                        }
-                                    }
+                                    .clickable(enabled = !checkingForUpdate, onClick = ::checkForUpdate)
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
                                     .testTag("check-update")
                             )
@@ -211,6 +222,33 @@ fun AboutScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                }
+
+                updateState?.let { state ->
+                    SectionFrame {
+                        Column {
+                            state.available?.let { release ->
+                                SettingItem(
+                                    icon = Icons.Filled.CloudDownload,
+                                    title = "发现新版本 v${release.latestVersion}",
+                                    subtitle = "查看更新日志和下载方式",
+                                    onClick = { details = release }
+                                )
+                                AboutDivider()
+                            }
+                            SettingsChoiceItem(
+                                id = "auto-update",
+                                icon = Icons.Filled.Settings,
+                                title = "自动检查更新",
+                                selectedKey = state.frequency.key,
+                                choices = UpdateFrequency.entries.map { SettingsChoice(it.key, it.label) },
+                                onSelect = { key ->
+                                    val selected = UpdateFrequency.entries.first { it.key == key }
+                                    saveUpdateChoice { updates.setFrequency(selected) }
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -243,7 +281,7 @@ fun AboutScreen(
                             title = "版本发布与更新日志",
                             subtitle = "查看历史版本记录与更新说明",
                             trailingText = "Releases",
-                            onClick = { openUrlOrCopy(GITHUB_RELEASES_URL, "Releases") }
+                            onClick = { openUrlOrCopy(GithubReleaseCheck.RELEASES_URL, "Releases") }
                         )
                         AboutDivider()
                         AboutActionItem(
@@ -497,12 +535,36 @@ private fun LibraryCreditItem(
     }
 }
 
-private sealed interface UpdateStatus {
-    data object Idle : UpdateStatus
-    data object Checking : UpdateStatus
-    data object UpToDate : UpdateStatus
-    data class Available(val versionName: String, val releaseUrl: String) : UpdateStatus
-    data class Failed(val message: String) : UpdateStatus
+@Composable
+private fun UpdateDialog(
+    release: UpdateCheckResult.UpdateAvailable,
+    onDismiss: () -> Unit,
+    onSkip: () -> Unit,
+    onOpen: (String) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("新版本 v${release.latestVersion}") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    release.notes.ifBlank { "此版本未提供更新说明。" },
+                    modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())
+                )
+                Text("将打开 GitHub 发布页，请选择适合设备的 APK 下载。", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            val controller = LocalDialogDismissController.current
+            val open = { onDismiss(); onOpen(release.releaseUrl) }
+            TextButton(onClick = { controller?.dismiss(open) ?: open() }) { Text("立即更新") }
+        },
+        dismissButton = {
+            val controller = LocalDialogDismissController.current
+            val skip = { onDismiss(); onSkip() }
+            TextButton(onClick = { controller?.dismiss(skip) ?: skip() }) { Text("跳过此版本") }
+        }
+    )
 }
 
 private fun getAppVersionCode(context: Context): Long {
