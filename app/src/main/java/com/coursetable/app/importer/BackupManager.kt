@@ -3,6 +3,7 @@ package com.coursetable.app.importer
 import com.coursetable.app.data.AppSettings
 import com.coursetable.app.data.Course
 import com.coursetable.app.data.PeriodTime
+import com.coursetable.app.data.PeriodUtils
 import com.coursetable.app.data.Timetable
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -20,14 +21,34 @@ data class TimetableBackup(
 
 data class BackupData(
     val timetables: List<TimetableBackup>,
-    val warnings: List<String>
-)
+    val warnings: List<String>,
+    val canRestoreDirectly: Boolean = false
+) {
+    val canReview get() = timetables.all { it.courses.size <= ImportPolicy.MAX_OUTPUT_COURSES }
+}
 
 object BackupManager {
 
     const val FORMAT_VERSION = 4
+    // Exact restoration inserts existing groups directly, without building a conflict
+    // matrix for the whole file. Interactive review retains its per-table limit.
+    const val MAX_BACKUP_SESSIONS = 10_000
+    const val MAX_BACKUP_TABLES = ImportPolicy.MAX_TIMETABLES
+    private const val MAX_WEEK_TEXT = 240
+    private const val TOO_MANY_SESSIONS = "备份超过 $MAX_BACKUP_SESSIONS 条上课记录，无法完整恢复"
+    private const val TOO_MANY_TABLES = "备份超过 $MAX_BACKUP_TABLES 个课表，无法完整恢复"
+    private const val TOO_LARGE = "备份超过 5 MB，无法完整恢复"
+
+    private fun checkSize(content: String) {
+        require(content.length <= DetectedImportType.JSON.maxBytes &&
+            content.toByteArray(Charsets.UTF_8).size <= DetectedImportType.JSON.maxBytes) { TOO_LARGE }
+    }
 
     fun export(timetables: List<TimetableBackup>): String {
+        require(timetables.isNotEmpty()) { "没有可备份的课表" }
+        require(timetables.size <= MAX_BACKUP_TABLES) { TOO_MANY_TABLES }
+        require(timetables.sumOf { it.courses.size.toLong() } <= MAX_BACKUP_SESSIONS) { TOO_MANY_SESSIONS }
+        val needsDirectRestore = timetables.any { it.courses.size > ImportPolicy.MAX_OUTPUT_COURSES }
         val root = JSONObject()
         root.put("app", "CourseTable")
         root.put("version", FORMAT_VERSION)
@@ -35,6 +56,10 @@ object BackupManager {
 
         val tables = JSONArray()
         for (tb in timetables) {
+            bounded(tb.timetable.name)
+            require(tb.timetable.totalWeeks in 1..60 && tb.timetable.periodDurationMinutes in 20..90 &&
+                PeriodUtils.validatePeriods(tb.timetable.periods()) == null) { "请检查「${tb.timetable.name}」的学期和节次设置" }
+            require(!needsDirectRestore || tb.validForRestore()) { "请先修正「${tb.timetable.name}」的上课记录，再导出大容量备份" }
             val t = JSONObject()
             t.put("name", tb.timetable.name)
             t.put("semesterStart", tb.timetable.semesterStart().format(DateTimeFormatter.ISO_LOCAL_DATE))
@@ -44,6 +69,11 @@ object BackupManager {
 
             val arr = JSONArray()
             for (c in tb.courses) {
+                bounded(c.name)
+                bounded(c.teacher)
+                bounded(c.location)
+                require(c.startWeek in 0..60 && c.endWeek in 0..60) { "课程周次超出范围，无法完整备份" }
+                require(c.selectedWeeksCsv.length <= MAX_WEEK_TEXT) { "备份中的周次过长" }
                 val o = JSONObject()
                 o.put("name", c.name)
                 o.put("teacher", c.teacher)
@@ -70,60 +100,75 @@ object BackupManager {
             tables.put(t)
         }
         root.put("timetables", tables)
-        return root.toString(2)
+        return root.toString().also(::checkSize)
     }
 
-    fun parse(content: String): BackupData {
+    fun parse(content: String): BackupData = try {
+        checkSize(content)
+        parseChecked(JSONObject(content))
+    } catch (e: IllegalArgumentException) {
+        BackupData(emptyList(), listOf(e.message ?: "备份数据无效"))
+    } catch (_: org.json.JSONException) {
+        BackupData(emptyList(), listOf("备份格式不完整或 JSON 无效"))
+    }
+
+    private fun parseChecked(root: JSONObject): BackupData {
         val warnings = mutableListOf<String>()
-        if (content.length > DetectedImportType.JSON.maxBytes) {
-            return BackupData(emptyList(), listOf("备份文件过大"))
-        }
-        val root = try {
-            JSONObject(content)
-        } catch (e: Exception) {
-            return BackupData(emptyList(), warnings + "不是有效的 JSON 备份文件")
-        }
         if (root.optString("app").isNotEmpty() && root.optString("app") != "CourseTable") {
             return BackupData(emptyList(), warnings + "不是本应用的备份文件")
         }
         if (root.optInt("version", 1) > FORMAT_VERSION) return BackupData(emptyList(), listOf("此备份版本较新，请升级应用"))
 
         // v2 格式：timetables 数组
-        root.optJSONArray("timetables")?.let { arr ->
-            if (arr.length() > ImportPolicy.MAX_TIMETABLES) {
-                return BackupData(emptyList(), warnings + "备份中的课表数量超过 ${ImportPolicy.MAX_TIMETABLES} 个")
-            }
+        if (root.has("timetables")) {
+            val arr = root.getJSONArray("timetables")
+            require(arr.length() <= MAX_BACKUP_TABLES) { TOO_MANY_TABLES }
             val result = mutableListOf<TimetableBackup>()
-            var remainingCourses = ImportPolicy.MAX_OUTPUT_COURSES
+            var remainingCourses = MAX_BACKUP_SESSIONS
             for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
+                val o = arr.getJSONObject(i)
                 val name = bounded(o.optString("name").ifBlank { "导入的课表" })
                 val timetable = parseTimetableMeta(o, name, warnings)
-                val groups = o.optJSONArray("courseGroups")
-                val flat = if (groups == null) o.optJSONArray("courses") else JSONArray().apply {
-                    for (groupIndex in 0 until minOf(groups.length(), ImportPolicy.MAX_OUTPUT_COURSES)) {
-                        val group = groups.optJSONObject(groupIndex) ?: continue
-                        val sessions = group.optJSONArray("sessions") ?: continue
-                        for (sessionIndex in 0 until minOf(sessions.length(), remainingCourses)) {
-                            val session = sessions.optJSONObject(sessionIndex) ?: continue
-                            put(JSONObject(session.toString()).put("courseKey", "group-$groupIndex").put("name", group.optString("name"))
+                val groups = if (o.has("courseGroups")) o.getJSONArray("courseGroups") else null
+                val flat = if (groups == null) o.getJSONArray("courses") else JSONArray().apply {
+                    require(groups.length() <= remainingCourses) { TOO_MANY_SESSIONS }
+                    for (groupIndex in 0 until groups.length()) {
+                        val group = groups.getJSONObject(groupIndex)
+                        val sessions = group.getJSONArray("sessions")
+                        require(sessions.length() > 0) { "备份中有课程缺少上课记录" }
+                        require(sessions.length() <= remainingCourses - length()) { TOO_MANY_SESSIONS }
+                        for (sessionIndex in 0 until sessions.length()) {
+                            val session = sessions.getJSONObject(sessionIndex)
+                            put(session.put("courseKey", "group-$groupIndex").put("name", group.optString("name"))
                                 .put("teacher", group.optString("teacher")).put("color", group.optLong("color", 0xFF0A84FF)))
-                            if (length() >= remainingCourses) break
                         }
-                        if (length() >= remainingCourses) break
                     }
                 }
-                val courses = parseCourses(flat, warnings, remainingCourses)
+                require(flat.length() <= remainingCourses) { TOO_MANY_SESSIONS }
+                val courses = parseCourses(flat, warnings)
                 remainingCourses -= courses.size
                 result.add(TimetableBackup(timetable, courses, preserveCourseGroups = groups != null))
             }
             if (result.isEmpty()) warnings.add("备份中没有课表数据")
-            return BackupData(result, warnings)
+            val direct = warnings.isEmpty() && result.all { it.preserveCourseGroups && it.validForRestore() }
+            val data = BackupData(result, warnings, direct)
+            require(direct || data.canReview) { "备份需要校对，单个课表最多可校对 ${ImportPolicy.MAX_OUTPUT_COURSES} 条记录，已停止恢复" }
+            return data
         }
 
         // 兼容 v1 旧格式：settings + courses → 归入一个课表
+        require(root.has("courses")) { "不是本应用的备份文件" }
         val legacy = parseLegacy(root, warnings)
         return BackupData(legacy, warnings)
+    }
+
+    private fun TimetableBackup.validForRestore(): Boolean {
+        // Shortening the visible semester does not delete later occurrences. Keep
+        // them intact when migrating a table, even while those weeks are hidden.
+        val settings = AppSettings(semesterStart = timetable.semesterStart(), totalWeeks = 60,
+            periods = timetable.periods())
+        return PeriodUtils.validatePeriods(settings.periods) == null &&
+            courses.all { it.toCandidate().fieldErrors(settings).isEmpty() }
     }
 
     private fun parseTimetableMeta(o: JSONObject, name: String, warnings: MutableList<String>): Timetable {
@@ -135,34 +180,36 @@ object BackupManager {
             AppSettings().semesterStart
         }
         val periods = parsePeriods(o.optJSONArray("periods"))
+        require(o.optInt("totalWeeks", 18) in 1..60) { "课表「$name」的学期总周数无效" }
+        require(o.optInt("periodDuration", 45) in 20..90) { "课表「$name」的课时长度无效" }
         return Timetable(
             id = 0,
             name = name,
             semesterStartEpochDay = start.toEpochDay(),
-            totalWeeks = o.optInt("totalWeeks", 18).coerceIn(1, 60),
+            totalWeeks = o.optInt("totalWeeks", 18),
             periodsCsv = Timetable.serializePeriods(
                 if (periods.isNotEmpty()) periods else AppSettings.defaultPeriods()
             ),
-            periodDurationMinutes = o.optInt("periodDuration", 45).coerceIn(20, 90)
+            periodDurationMinutes = o.optInt("periodDuration", 45)
         )
     }
 
     private fun parseCourses(
-        arr: JSONArray?,
-        warnings: MutableList<String>,
-        limit: Int = ImportPolicy.MAX_OUTPUT_COURSES
+        arr: JSONArray,
+        warnings: MutableList<String>
     ): List<Course> {
         val courses = mutableListOf<Course>()
-        if (arr == null) return courses
         val courseIds = mutableMapOf<String, Long>()
         var nextCourseId = 1L
-        if (arr.length() > limit) warnings.add("课程数量超过上限，仅保留前 $limit 门")
-        for (i in 0 until minOf(arr.length(), limit)) {
-            val o = arr.optJSONObject(i) ?: continue
-            val name = bounded(o.optString("name").trim())
-            if (name.isEmpty()) warnings.add("第 ${i + 1} 条课程名称为空，请校对")
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val name = bounded(o.optString("name"))
+            if (name.isBlank()) warnings.add("第 ${i + 1} 条课程名称为空，请校对")
             val startWeek = o.optInt("startWeek", 0)
             val endWeek = o.optInt("endWeek", 0)
+            require(startWeek in 0..60 && endWeek in 0..60) { "第 ${i + 1} 条课程周次超出范围" }
+            val weeks = o.optString("selectedWeeksCsv")
+            require(weeks.length <= MAX_WEEK_TEXT) { "备份中的周次过长" }
             courses.add(
                 Course(
                     id = 0,
@@ -176,7 +223,7 @@ object BackupManager {
                     endWeek = endWeek,
                     weekType = o.optInt("weekType", 0),
                     color = o.optLong("color", 0xFF0A84FF),
-                    selectedWeeksCsv = o.optString("selectedWeeksCsv").take(240),
+                    selectedWeeksCsv = weeks,
                     courseId = o.optString("courseKey").takeIf { it.isNotBlank() }?.let { key ->
                         courseIds.getOrPut(key) { nextCourseId++ }
                     } ?: nextCourseId++
@@ -205,7 +252,9 @@ object BackupManager {
         } else {
             warnings.add("备份中缺少学期设置，已使用默认值")
         }
-        val courses = parseCourses(root.optJSONArray("courses"), warnings)
+        val rows = root.getJSONArray("courses")
+        require(rows.length() <= ImportPolicy.MAX_OUTPUT_COURSES) { "旧版备份超过 ${ImportPolicy.MAX_OUTPUT_COURSES} 条记录，已停止恢复" }
+        val courses = parseCourses(rows, warnings)
         val timetable = Timetable(
             id = 0,
             name = "导入的课表",
@@ -220,19 +269,25 @@ object BackupManager {
     private fun parsePeriods(arr: JSONArray?): List<PeriodTime> {
         val result = mutableListOf<PeriodTime>()
         if (arr == null) return result
-        for (i in 0 until minOf(arr.length(), 30)) {
+        require(arr.length() <= 1440) { "备份中的节次数量无效" }
+        for (i in 0 until arr.length()) {
             val token = arr.optString(i).trim()
             val parts = token.split("-")
-            if (parts.size != 2) continue
+            require(parts.size == 2) { "备份中的节次时间无效" }
             try {
                 val s = LocalTime.parse(parts[0].trim(), PeriodTime.TIME_FMT)
                 val e = LocalTime.parse(parts[1].trim(), PeriodTime.TIME_FMT)
                 result.add(PeriodTime(s, e))
             } catch (_: Exception) {
+                throw ImportRejectedException("备份中的节次时间无效")
             }
         }
+        if (result.isNotEmpty()) PeriodUtils.validatePeriods(result)?.let { throw ImportRejectedException(it) }
         return result
     }
 
-    private fun bounded(value: String): String = value.take(ImportPolicy.MAX_TEXT_FIELD)
+    private fun bounded(value: String): String {
+        require(value.length <= ImportPolicy.MAX_TEXT_FIELD) { "备份中有文字超过 ${ImportPolicy.MAX_TEXT_FIELD} 字，无法完整恢复" }
+        return value
+    }
 }

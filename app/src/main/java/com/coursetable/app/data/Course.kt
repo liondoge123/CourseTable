@@ -134,15 +134,31 @@ interface CourseDao {
     @Insert
     suspend fun insertTimetable(timetable: Timetable): Long
 
+    @Insert
+    suspend fun insertRestoredCourses(courses: List<CourseRecord>): List<Long>
+
+    @Insert
+    suspend fun insertRestoredSessions(sessions: List<CourseSession>)
+
     @Transaction
     suspend fun restoreTimetables(items: List<Pair<Timetable, List<Course>>>): List<Long> = items.map { (table, sessions) ->
         val tableId = insertTimetable(table.copy(id = 0))
-        val parents = mutableMapOf<Long, Long>()
-        sessions.forEachIndexed { index, s ->
+        // Each table has its own backup IDs. Allocate fresh parents in insertion
+        // order and never resolve imported IDs against existing user records.
+        val parents = linkedMapOf<Long, CourseRecord>()
+        val keys = sessions.mapIndexed { index, s ->
             val key = s.courseId.takeIf { it > 0 } ?: -(index + 1L)
-            val parent = parents.getOrPut(key) { 0 }
-            val savedId = upsert(s.copy(id = 0, courseId = parent, timetableId = tableId))
-            parents[key] = byId(savedId)!!.courseId
+            parents.getOrPut(key) {
+                CourseRecord(timetableId = tableId, name = s.name, teacher = s.teacher, color = s.color)
+            }
+            key
+        }
+        if (sessions.isNotEmpty()) {
+            val ids = parents.keys.zip(insertRestoredCourses(parents.values.toList())).toMap()
+            insertRestoredSessions(sessions.mapIndexed { index, s ->
+                CourseSession(0, ids.getValue(keys[index]), s.location, s.dayOfWeek, s.startSection,
+                    s.duration, s.startWeek, s.endWeek, s.weekType, s.selectedWeeksCsv)
+            })
         }
         tableId
     }
@@ -200,6 +216,7 @@ interface CourseDao {
     @Transaction
     suspend fun importCourses(timetableId: Long, courses: List<Course>, overwrite: Boolean) {
         require(courses.all { it.timetableId == timetableId })
+        require(!overwrite || courses.isNotEmpty()) { "请至少选择一条记录再覆盖课表" }
         if (overwrite) deleteByTimetable(timetableId)
         courses.forEach { upsert(it) }
     }

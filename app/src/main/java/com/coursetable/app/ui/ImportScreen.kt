@@ -66,6 +66,7 @@ import com.coursetable.app.importer.ImportRejectedException
 import com.coursetable.app.importer.fieldErrors
 import com.coursetable.app.importer.reviewIssues
 import com.coursetable.app.importer.commitImport
+import com.coursetable.app.importer.toCandidate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -115,13 +116,15 @@ data class IncomingFile(val uri: Uri, val mimeType: String?) {
 }
 
 internal sealed class ImportPreview {
-    val imports: List<com.coursetable.app.importer.ParsedImport> get() = when(this) {
+    val imports: List<com.coursetable.app.importer.ParsedImport> by lazy { when(this) {
         is Ics -> listOf(com.coursetable.app.importer.ParsedImport(courses.map { courseToCandidate(it) }, warnings))
         is Pdf -> listOf(com.coursetable.app.importer.ParsedImport(result.candidates, result.warnings))
         is Backup -> data.timetables.map { table -> com.coursetable.app.importer.ParsedImport(table.courses.map { c -> courseToCandidate(c).let { if(table.preserveCourseGroups) it else it.copy(groupKey = null) } }, data.warnings, table.timetable) }
-    }
+    } }
     data class Ics(val courses: List<Course>, val warnings: List<String>) : ImportPreview()
-    data class Backup(val data: BackupData) : ImportPreview()
+    data class Backup(val data: BackupData) : ImportPreview() {
+        val review = BackupReviewState(!data.canRestoreDirectly)
+    }
     data class Pdf(val result: PdfParseResult, val sourceLabel: String = "PDF 课表") : ImportPreview()
 }
 
@@ -209,10 +212,10 @@ fun ImportScreen(
     })
     var entryHandled by androidx.compose.runtime.saveable.rememberSaveable(initialEntry) { mutableStateOf(false) }
 
-    val imagePreviewOpen = pendingPreview != null && pendingPreview !is ImportPreview.Backup
+    val reviewPageOpen = (pendingPreview as? ImportPreview.Backup)?.review?.reviewing ?: (pendingPreview != null)
     var subpageMounted by remember { mutableStateOf(false) }
-    LaunchedEffect(subpageMounted, imagePreviewOpen, importPageActive) {
-        if (importPageActive) onSubpageChanged(subpageMounted || imagePreviewOpen)
+    LaunchedEffect(subpageMounted, reviewPageOpen, importPageActive) {
+        if (importPageActive) onSubpageChanged(subpageMounted || reviewPageOpen)
     }
 
     fun toast(msg: String) {
@@ -376,7 +379,7 @@ fun ImportScreen(
     }
 
     CompositionLocalProvider(
-        LocalBackLayerActive provides (LocalBackLayerActive.current && !imagePreviewOpen),
+        LocalBackLayerActive provides (LocalBackLayerActive.current && !reviewPageOpen),
         LocalPageScrollKey provides subpageScrollVisit
     ) {
     PredictivePageTransition(
@@ -537,31 +540,54 @@ fun ImportScreen(
                 catch (e: Exception) { toast(e.message ?: "导入失败，草稿已保留") }
                 finally { busy = false }
             } }
-        ) else BackupImportReview(
-            preview = preview, saving = busy,
-            onDismiss = { if (!busy) { pendingPreview = null; if (initialEntry == ImportEntry.INCOMING) onBack?.invoke() } },
-            onConfirm = { drafts ->
+        ) else {
+            val imported = preview.data.timetables
+            fun restore(writeTables: suspend () -> List<Long>) {
                 scope.launch {
                     if (busy) return@launch
                     busy = true
                     try {
-                        val imported = preview.data.timetables
-                        val createdIds = app.database.withTransaction {
-                            drafts.mapIndexed { index, draft ->
-                                val table = imported[index].timetable
-                                val targetSettings = settings.copy(totalWeeks = table.totalWeeks, periods = table.periods(), semesterStart = table.semesterStart())
-                                app.database.commitImport(draft, targetSettings).timetableId
-                            }
-                        }
-                        createdIds.firstOrNull()?.let { settingsRepo.setActiveTimetable(it) }
-                        toast("恢复成功：${imported.size} 个课表")
+                        val createdIds = writeTables()
+                        // The database commit succeeded even if switching the active table fails.
                         pendingPreview = null
-                        onImported()
-                    } catch (e: Exception) { toast("恢复失败：${e.message}") }
+                        if (!preview.data.canReview) {
+                            toast("已恢复 ${createdIds.size} 个课表，请手动选择要使用的课表")
+                        } else try {
+                            settingsRepo.setActiveTimetable(createdIds.first())
+                            toast("已恢复 ${createdIds.size} 个课表")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            toast("课表已恢复，请手动切换到新课表")
+                        }
+                        flowState.completed.value = true
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { toast("恢复失败：${e.message}") }
                     finally { busy = false }
                 }
             }
-        )
+            BackupImportReview(
+                preview = preview, saving = busy,
+                onDismiss = { if (!busy) { pendingPreview = null; if (initialEntry == ImportEntry.INCOMING) onBack?.invoke() } },
+                onRestoreAll = {
+                    restore {
+                        check(preview.data.canRestoreDirectly)
+                        timetableRepo.importTimetables(imported.map { it.timetable to it.courses })
+                    }
+                },
+                onConfirm = { drafts ->
+                    restore {
+                        app.database.withTransaction {
+                            require(drafts.size == imported.size)
+                            drafts.map { draft ->
+                                require(draft.mode == com.coursetable.app.importer.ImportMode.NEW && draft.timetable != null)
+                                app.database.commitImport(draft, settings).timetableId
+                            }
+                        }
+                    }
+                }
+            )
+        }
     }
 
     if (choosingImage) preparedImage?.let { image ->
@@ -619,13 +645,26 @@ private fun ImportCard(
 }
 
 @Composable
-private fun ImportPreviewDialog(preview: ImportPreview.Backup, saving: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun ImportPreviewDialog(preview: ImportPreview.Backup, saving: Boolean, onDismiss: () -> Unit, onConfirm: () -> Unit, onReview: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, canDismiss = { !saving }) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetHeader("确认恢复备份", "包含 ${preview.data.timetables.size} 个课表 · ${preview.data.timetables.sumOf { it.courses.size }} 条记录")
-            Text("备份将恢复为新的独立课表。", style = MaterialTheme.typography.bodyMedium)
-            if(preview.data.warnings.isNotEmpty()) Text(preview.data.warnings.joinToString("\n"), style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onConfirm, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(if(saving) "正在恢复…" else "确认恢复") }
+            Text("将新建独立课表，保留原有课表和课程。", style = MaterialTheme.typography.bodyMedium)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 200.dp)) {
+                items(preview.data.timetables) { table ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(table.timetable.name, Modifier.weight(1f), maxLines = 2)
+                        Text(if (table.courses.isEmpty()) "空课表" else "${table.courses.size} 条记录",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            Button(onClick = onConfirm, enabled = !saving, modifier = Modifier.fillMaxWidth()) {
+                Text(if (saving) "正在恢复…" else "恢复全部课表")
+            }
+            if (preview.data.canReview) {
+                TextButton(onClick = onReview, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text("逐个校对后恢复") }
+            }
         }
     }
 }
@@ -652,19 +691,4 @@ internal fun candidateToCourse(c: CandidateCourse, timetableId: Long = 0): Cours
 }
 
 /** 编辑后的 Course → 候选课程（更新校对列表） */
-internal fun courseToCandidate(c: Course): CandidateCourse {
-    return CandidateCourse(
-        name = c.name,
-        teacher = c.teacher,
-        location = c.location,
-        dayOfWeek = c.dayOfWeek,
-        startSection = c.startSection,
-        duration = c.duration,
-        startWeek = c.startWeek,
-        endWeek = c.endWeek,
-        weekType = c.weekType,
-        selectedWeeksCsv = c.selectedWeeksCsv,
-        color = c.color,
-        groupKey = c.courseId.takeIf { it > 0 }?.let { "backup-$it" }
-    )
-}
+internal fun courseToCandidate(c: Course): CandidateCourse = c.toCandidate()

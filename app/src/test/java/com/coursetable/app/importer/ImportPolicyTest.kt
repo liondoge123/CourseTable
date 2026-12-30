@@ -44,23 +44,16 @@ class ImportPolicyTest {
     }
 
     @Test
-    fun backupCapsTablesCoursesAndTextFields() {
+    fun backupRejectsOversizedFieldsInsteadOfTruncating() {
         val root = org.json.JSONObject().put("app", "CourseTable")
         val tables = org.json.JSONArray()
         val courses = org.json.JSONArray()
-        repeat(ImportPolicy.MAX_OUTPUT_COURSES + 1) {
-            courses.put(
-                org.json.JSONObject()
-                    .put("name", "课".repeat(ImportPolicy.MAX_TEXT_FIELD + 20))
-                    .put("dayOfWeek", 1)
-            )
-        }
+        courses.put(org.json.JSONObject().put("name", "课".repeat(ImportPolicy.MAX_TEXT_FIELD + 1)))
         tables.put(org.json.JSONObject().put("name", "测试").put("courses", courses))
         root.put("timetables", tables)
 
         val parsed = BackupManager.parse(root.toString())
-        assertEquals(ImportPolicy.MAX_OUTPUT_COURSES, parsed.timetables.single().courses.size)
-        assertEquals(ImportPolicy.MAX_TEXT_FIELD, parsed.timetables.single().courses.first().name.length)
-        assertTrue(parsed.warnings.any { it.contains("课程数量超过") })
+        assertTrue(parsed.timetables.isEmpty())
+        assertTrue(parsed.warnings.single().contains("超过"))
     }
 }

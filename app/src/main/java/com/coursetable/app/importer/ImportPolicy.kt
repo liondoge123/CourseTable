@@ -25,7 +25,7 @@ object ImportPolicy {
     const val MAX_IMAGE_SOURCE_PIXELS = 100_000_000L
     const val MAX_IMAGE_DIMENSION = 32_768
     const val MAX_OUTPUT_COURSES = 2_000
-    const val MAX_TIMETABLES = 20
+    const val MAX_TIMETABLES = 100
     const val MAX_TEXT_FIELD = 256
 
     fun requireExternalContentUri(uri: Uri) {

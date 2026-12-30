@@ -61,6 +61,13 @@ fun CandidateCourse.asCourse(timetableId: Long = 0): Course = Course(name = name
     dayOfWeek = dayOfWeek, startSection = startSection, duration = duration, startWeek = startWeek, endWeek = endWeek,
     weekType = weekType, selectedWeeksCsv = selectedWeeksCsv, timetableId = timetableId, color = color ?: 0xFF0A84FF)
 
+internal fun Course.toCandidate() = CandidateCourse(
+    name = name, teacher = teacher, location = location, dayOfWeek = dayOfWeek,
+    startSection = startSection, duration = duration, startWeek = startWeek, endWeek = endWeek,
+    weekType = weekType, selectedWeeksCsv = selectedWeeksCsv, color = color,
+    groupKey = courseId.takeIf { it > 0 }?.let { "backup-$it" }
+)
+
 data class ImportRequest(val mode: ImportMode, val candidates: List<CandidateCourse>, val reviewedExisting: List<Course>, val timetable: Timetable? = null)
 data class ImportSummary(val timetableId: Long, val courses: Int, val sessions: Int, val updated: Int, val skipped: Int)
 class ImportChangedException : IllegalStateException("课表数据已变化，请重新确认重复和冲突")

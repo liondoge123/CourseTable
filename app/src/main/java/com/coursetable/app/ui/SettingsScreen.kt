@@ -1,6 +1,7 @@
 package com.coursetable.app.ui
 
 import android.widget.Toast
+import androidx.room.withTransaction
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -178,9 +179,10 @@ fun SettingsScreen(
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             try {
-                val tables = timetableRepo.allOnce()
-                val backup = tables.map { t ->
-                    com.coursetable.app.importer.TimetableBackup(t, courseRepo.byTimetableOnce(t.id))
+                val backup = app.database.withTransaction {
+                    timetableRepo.allOnce().map { t ->
+                        com.coursetable.app.importer.TimetableBackup(t, courseRepo.byTimetableOnce(t.id))
+                    }
                 }
                 val json = withContext(Dispatchers.Default) { BackupManager.export(backup) }
                 val total = backup.sumOf { it.courses.size }
@@ -190,7 +192,7 @@ fun SettingsScreen(
                         os.flush()
                     }
                 }
-                toast("已导出 ${tables.size} 个课表 · $total 门课程")
+                toast("已导出 ${backup.size} 个课表 · $total 条上课记录")
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

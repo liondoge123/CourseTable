@@ -182,6 +182,8 @@ internal fun UnifiedImportReview(
     var newWeeks by rememberSaveable { mutableStateOf((initialTimetable?.totalWeeks ?: settings.totalWeeks).toString()) }
     val rows = remember(candidates, existing, settings, mode) { ScheduleAnalysis.analyze(candidates, existing, settings, mode) }
     val presentation = remember(rows) { ImportReviewPresentation(rows) }
+    val emptyOverwrite = overwrite && presentation.included == 0
+    val restoringEmpty = fixedNew && initialTimetable != null && candidates.isEmpty()
     val unresolved = presentation.unresolved
     val selectedErrors = presentation.selectedErrors
     var confirm by remember { mutableStateOf(false) }
@@ -287,6 +289,7 @@ internal fun UnifiedImportReview(
             }, onDelete = if (adding != null) null else ({ update(c, null) }))
     } } }
     val reviewBack = rememberPredictiveBack(
+        previewStalledGesture = true,
         enabled = selected == null && adding == null && nameProposal == null && !original && !more && !confirm && !leave && !reselect,
         canCommit = { !saving && !hasEdits },
         onRejected = { dismiss() },
@@ -415,7 +418,14 @@ internal fun UnifiedImportReview(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val actionLabel = if (saving) "正在导入…" else if (editing != null) "请先保存校对" else if (selectedErrors + unresolved > 0) "处理 ${selectedErrors + unresolved} 条问题" else "导入 ${presentation.included} 条记录"
+                    val actionLabel = when {
+                        saving -> "正在导入…"
+                        editing != null -> "请先保存校对"
+                        emptyOverwrite -> "请至少选择一条记录"
+                        restoringEmpty -> "恢复空课表"
+                        selectedErrors + unresolved > 0 -> "处理 ${selectedErrors + unresolved} 条问题"
+                        else -> "导入 ${presentation.included} 条记录"
+                    }
                     val destinationLabel = if (compactBar) {
                         "${mode.label} ▾"
                     } else {
@@ -432,7 +442,7 @@ internal fun UnifiedImportReview(
                     }
                     Button(
                         onClick = action,
-                        enabled = candidates.isNotEmpty() && !saving && editing == null,
+                        enabled = !emptyOverwrite && (candidates.isNotEmpty() || restoringEmpty) && !saving && editing == null,
                         modifier = Modifier.weight(0.58f),
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                     ) { Text(actionLabel, maxLines = 1) }
@@ -507,7 +517,7 @@ internal fun UnifiedImportReview(
                 .copy(name = newName.trim(), semesterStartEpochDay = java.time.LocalDate.parse(newStart).toEpochDay(), totalWeeks = newWeeks.toInt()) else null
             confirm = false
             if (onRequest != null) onRequest(ImportRequest(mode, candidates, existing, table)) else onConfirm(overwrite)
-        }, enabled = !saving && editing == null && (mode != ImportMode.NEW || newName.isNotBlank() && runCatching { java.time.LocalDate.parse(newStart) }.isSuccess && newWeeks.toIntOrNull() in 1..60 && candidates.filterIndexed { index, _ -> rows[index].included }.all { it.endWeek <= (newWeeks.toIntOrNull() ?: 0) })) {
+        }, enabled = !emptyOverwrite && !saving && editing == null && (mode != ImportMode.NEW || newName.isNotBlank() && runCatching { java.time.LocalDate.parse(newStart) }.isSuccess && newWeeks.toIntOrNull() in 1..60 && candidates.filterIndexed { index, _ -> rows[index].included }.all { it.endWeek <= (newWeeks.toIntOrNull() ?: 0) })) {
             Text(if (overwrite) "覆盖并导入" else if(presentation.hasConflicts) "仍然导入" else "确认导入")
         } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("返回修改") } })
 

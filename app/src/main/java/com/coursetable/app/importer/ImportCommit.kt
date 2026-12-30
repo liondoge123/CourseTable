@@ -13,7 +13,10 @@ suspend fun AppDatabase.commitImport(request: ImportRequest, settings: AppSettin
         totalWeeks = request.timetable.totalWeeks, semesterStart = request.timetable.semesterStart(), periods = request.timetable.periods()) else settings.copy(timetableId = target)
     val rows = ScheduleAnalysis.analyze(request.candidates, current, targetSettings, request.mode)
     require(rows.none { it.included && (it.status == ImportStatus.INVALID || it.requiresTarget) }) { "请修正字段或选择同名课程的归属" }
-    if (request.mode == ImportMode.OVERWRITE) dao.deleteByTimetable(target)
+    if (request.mode == ImportMode.OVERWRITE) {
+        require(rows.any { it.included }) { "请至少选择一条记录再覆盖课表" }
+        dao.deleteByTimetable(target)
+    }
     val index = ImportCommitIndex(if (request.mode == ImportMode.APPEND) current else emptyList())
     var courses = 0; var sessions = 0; var updated = 0; var skipped = 0
     val batchGroups = mutableMapOf<String, Long>()
